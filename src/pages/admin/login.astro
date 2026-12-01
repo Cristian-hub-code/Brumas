@@ -1,0 +1,68 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const hasError = Astro.url.searchParams.get("error") === "1";
+export const prerender = false;
+---
+
+<BaseLayout title="Acceso administrador — Bruma" description="Panel administrativo de Bruma">
+	<main class="admin-auth">
+		<form class="admin-auth__form" method="post" action="/api/admin/login">
+			<h1>Acceso administrador</h1>
+			{hasError && <p class="admin-auth__error">Usuario o contraseña incorrectos.</p>}
+			<label>
+				Usuario
+				<input type="text" name="username" autocomplete="username" required />
+			</label>
+			<label>
+				Contraseña
+				<input type="password" name="password" autocomplete="current-password" required />
+			</label>
+			<button type="submit">Ingresar</button>
+		</form>
+	</main>
+</BaseLayout>
+
+<style>
+	.admin-auth {
+		display: grid;
+		place-items: center;
+		min-height: 100vh;
+		padding: 2rem;
+	}
+
+	.admin-auth__form {
+		display: grid;
+		gap: 1rem;
+		width: min(360px, 100%);
+	}
+
+	.admin-auth__form label {
+		display: grid;
+		gap: 0.35rem;
+		font-size: 0.9rem;
+	}
+
+	.admin-auth__form input {
+		padding: 0.6rem;
+		border-radius: 6px;
+		border: 1px solid var(--color-line);
+		background: var(--color-carbon-raised);
+		color: var(--color-cream);
+	}
+
+	.admin-auth__form button {
+		padding: 0.65rem;
+		border-radius: 6px;
+		border: none;
+		background: var(--color-gold);
+		color: var(--color-carbon);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.admin-auth__error {
+		color: #e07a7a;
+		font-size: 0.9rem;
+	}
+</style>

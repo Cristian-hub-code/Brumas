@@ -1,80 +1,68 @@
 ---
+import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
-import "../styles/global.css";
 ---
 
-<!doctype html>
-<html lang="es">
-	<head>
-		<meta charset="UTF-8" />
-		<link rel="icon" type="image/svg+xml" href="/bruma-mark.svg" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<meta name="theme-color" content="#11100f" />
-		<meta
-			name="description"
-			content="Bruma: café y momentos para disfrutar sin prisa. Descubre una nueva forma de vivir tu ritual."
-		/>
-		<title>Bruma — Café para disfrutar sin prisa</title>
-	</head>
-	<body>
-		<SiteHeader />
-		<main>
-			<section class="hero" id="inicio" aria-labelledby="hero-title">
-				<div class="hero__copy">
-					<p class="eyebrow">
-						<span class="eyebrow__line" aria-hidden="true"></span>
-						UN MOMENTO SOLO PARA TI
-					</p>
-					<h1 id="hero-title">
-						El café sabe<br />
-						<em>mejor cuando</em><br />
-						bajas el ritmo.
-					</h1>
-					<p class="hero__description">
-						Una invitación a disfrutar el café con calma y hacer de cada taza un
-						ritual propio.
-					</p>
-					<a class="button" href="#esencia">
-						Descubre la esencia <span aria-hidden="true">↘</span>
-					</a>
-					<p class="hero__note">CAFÉ · PAUSA · RITUAL</p>
-				</div>
+<BaseLayout
+	title="Bruma — Café para disfrutar sin prisa"
+	description="Bruma: café y momentos para disfrutar sin prisa. Descubre una nueva forma de vivir tu ritual."
+>
+	<SiteHeader />
+	<main>
+		<section class="hero" id="inicio" aria-labelledby="hero-title">
+			<div class="hero__copy">
+				<p class="eyebrow">
+					<span class="eyebrow__line" aria-hidden="true"></span>
+					UN MOMENTO SOLO PARA TI
+				</p>
+				<h1 id="hero-title">
+					El café sabe<br />
+					<em>mejor cuando</em><br />
+					bajas el ritmo.
+				</h1>
+				<p class="hero__description">
+					Una invitación a disfrutar el café con calma y hacer de cada taza un
+					ritual propio.
+				</p>
+				<a class="button" href="#esencia">
+					Descubre la esencia <span aria-hidden="true">↘</span>
+				</a>
+				<p class="hero__note">CAFÉ · PAUSA · RITUAL</p>
+			</div>
 
-				<div class="hero__visual" aria-hidden="true">
-					<div class="hero__orbit hero__orbit--outer"></div>
-					<div class="hero__orbit hero__orbit--inner"></div>
-					<div class="coffee-bean"></div>
-					<div class="hero__seal">
-						<span>EL RITUAL</span>
-						<span class="hero__seal-mark">B</span>
-						<span>BRUMA</span>
-					</div>
-					<p class="hero__visual-caption">UNA PAUSA EN MEDIO DE TODO</p>
+			<div class="hero__visual" aria-hidden="true">
+				<div class="hero__orbit hero__orbit--outer"></div>
+				<div class="hero__orbit hero__orbit--inner"></div>
+				<div class="coffee-bean"></div>
+				<div class="hero__seal">
+					<span>EL RITUAL</span>
+					<span class="hero__seal-mark">B</span>
+					<span>BRUMA</span>
 				</div>
-			</section>
+				<p class="hero__visual-caption">UNA PAUSA EN MEDIO DE TODO</p>
+			</div>
+		</section>
 
-			<section class="essence" id="esencia" aria-labelledby="essence-title">
-				<div class="essence__marker">
-					<span>01</span>
-					<span>LA ESENCIA BRUMA</span>
-				</div>
-				<div class="essence__content">
-					<h2 id="essence-title">
-						Un respiro para volver a <em>lo esencial.</em>
-					</h2>
-					<p>
-						Entre una tarea y la siguiente, siempre hay un instante que merece
-						ser tuyo. Bruma celebra ese momento, taza a taza.
-					</p>
-				</div>
-			</section>
-		</main>
+		<section class="essence" id="esencia" aria-labelledby="essence-title">
+			<div class="essence__marker">
+				<span>01</span>
+				<span>LA ESENCIA BRUMA</span>
+			</div>
+			<div class="essence__content">
+				<h2 id="essence-title">
+					Un respiro para volver a <em>lo esencial.</em>
+				</h2>
+				<p>
+					Entre una tarea y la siguiente, siempre hay un instante que merece
+					ser tuyo. Bruma celebra ese momento, taza a taza.
+				</p>
+			</div>
+		</section>
+	</main>
 
-		<footer class="site-footer">
-			<a class="site-footer__brand" href="#inicio">BRUMA</a>
-			<p>Café para disfrutar sin prisa.</p>
-			<span>© 2026 BRUMA</span>
-		</footer>
-	</body>
-</html>
+	<footer class="site-footer">
+		<a class="site-footer__brand" href="#inicio">BRUMA</a>
+		<p>Café para disfrutar sin prisa.</p>
+		<span>© 2026 BRUMA</span>
+	</footer>
+</BaseLayout>

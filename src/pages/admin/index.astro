@@ -1,0 +1,130 @@
+---
+import { env } from "cloudflare:workers";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import type { ProductRecord } from "../../lib/products/types";
+
+export const prerender = false;
+
+const result = await env.DB.prepare(
+	"SELECT * FROM products ORDER BY created_at DESC",
+).all<ProductRecord>();
+const products = result.results;
+---
+
+<BaseLayout title="Productos — Panel Bruma" description="Panel administrativo de productos">
+	<main class="admin-dashboard">
+		<header class="admin-dashboard__header">
+			<h1>Productos</h1>
+			<div class="admin-dashboard__actions">
+				<a class="button" href="/admin/products/new">Nuevo producto</a>
+				<form method="post" action="/api/admin/logout">
+					<button type="submit" class="link-button">Cerrar sesión</button>
+				</form>
+			</div>
+		</header>
+
+		<table class="admin-table">
+			<thead>
+				<tr>
+					<th>Foto</th>
+					<th>Nombre (ES)</th>
+					<th>Precio</th>
+					<th>Stock</th>
+					<th>Estado</th>
+					<th>Acciones</th>
+				</tr>
+			</thead>
+			<tbody>
+				{products.map((product) => (
+					<tr>
+						<td>
+							{product.image_url ? (
+								<img src={product.image_url} alt={product.name_es} width="56" height="56" />
+							) : (
+								<span class="admin-table__no-image">Sin foto</span>
+							)}
+						</td>
+						<td>{product.name_es}</td>
+						<td>${product.price_cop.toLocaleString("es-CO")}</td>
+						<td>{product.stock_quantity}</td>
+						<td>{product.is_active ? "Activo" : "Inactivo"}</td>
+						<td class="admin-table__actions">
+							<a href={`/admin/products/${product.id}/edit`}>Editar</a>
+							<form method="post" action={`/api/admin/products/${product.id}`}>
+								<input
+									type="hidden"
+									name="_action"
+									value={product.is_active ? "deactivate" : "activate"}
+								/>
+								<button type="submit" class="link-button">
+									{product.is_active ? "Desactivar" : "Activar"}
+								</button>
+							</form>
+						</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</main>
+</BaseLayout>
+
+<style>
+	.admin-dashboard {
+		max-width: var(--content-width);
+		margin: 0 auto;
+		padding: 2rem;
+	}
+
+	.admin-dashboard__header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 1.5rem;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+
+	.admin-dashboard__actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.admin-table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	.admin-table th,
+	.admin-table td {
+		padding: 0.6rem;
+		border-bottom: 1px solid var(--color-line);
+		text-align: left;
+	}
+
+	.admin-table img {
+		border-radius: 6px;
+		object-fit: cover;
+	}
+
+	.admin-table__no-image {
+		color: var(--color-muted);
+		font-size: 0.8rem;
+	}
+
+	.admin-table__actions {
+		display: flex;
+		gap: 0.75rem;
+		align-items: center;
+	}
+
+	.link-button {
+		background: none;
+		border: none;
+		color: var(--color-gold-light);
+		cursor: pointer;
+		padding: 0;
+		font: inherit;
+		text-decoration: underline;
+	}
+</style>

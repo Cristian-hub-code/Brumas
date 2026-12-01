@@ -19,5 +19,16 @@
 			"database_id": "00000000-0000-4000-8000-000000000001",
 			"migrations_dir": "migrations"
 		}
-	]
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "bruma-media"
+		}
+	],
+	"vars": {
+		// Public base URL for the bruma-media R2 bucket (custom domain or r2.dev URL).
+		// Replace with the real public URL before deployment.
+		"MEDIA_PUBLIC_URL": "https://media.example.com"
+	}
 }

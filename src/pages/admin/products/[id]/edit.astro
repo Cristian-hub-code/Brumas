@@ -1,0 +1,133 @@
+---
+import { env } from "cloudflare:workers";
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import type { ProductRecord } from "../../../../lib/products/types";
+
+export const prerender = false;
+
+const { id } = Astro.params;
+const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
+	.bind(id)
+	.first<ProductRecord>();
+
+if (!product) {
+	return Astro.redirect("/admin");
+}
+---
+
+<BaseLayout title="Editar producto — Panel Bruma" description="Editar un producto existente">
+	<main class="admin-form">
+		<h1>Editar producto</h1>
+		<form method="post" action={`/api/admin/products/${product.id}`} enctype="multipart/form-data">
+			<label>
+				Slug (identificador en URL)
+				<input type="text" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" value={product.slug} required />
+			</label>
+			<label>
+				Nombre (Español)
+				<input type="text" name="nameEs" value={product.name_es} required />
+			</label>
+			<label>
+				Nombre (Inglés)
+				<input type="text" name="nameEn" value={product.name_en} required />
+			</label>
+			<label>
+				Descripción (Español)
+				<textarea name="descriptionEs" rows="3">{product.description_es}</textarea>
+			</label>
+			<label>
+				Descripción (Inglés)
+				<textarea name="descriptionEn" rows="3">{product.description_en}</textarea>
+			</label>
+			<label>
+				Precio (COP)
+				<input type="number" name="priceCop" min="0" step="1" value={product.price_cop} required />
+			</label>
+			<label>
+				Stock disponible
+				<input type="number" name="stockQuantity" min="0" step="1" value={product.stock_quantity} required />
+			</label>
+			<label class="admin-form__checkbox">
+				<input type="checkbox" name="isActive" checked={!!product.is_active} />
+				Producto activo (visible en la tienda)
+			</label>
+			{product.image_url && (
+				<p class="admin-form__current-image">
+					Foto actual: <img src={product.image_url} alt={product.name_es} width="80" height="80" />
+				</p>
+			)}
+			<label>
+				Reemplazar foto (opcional, PNG, JPG o WEBP, máx. 5MB)
+				<input type="file" name="image" accept="image/png,image/jpeg,image/webp" />
+			</label>
+			<div class="admin-form__actions">
+				<button type="submit">Guardar cambios</button>
+				<a href="/admin">Cancelar</a>
+			</div>
+		</form>
+	</main>
+</BaseLayout>
+
+<style>
+	.admin-form {
+		max-width: 560px;
+		margin: 0 auto;
+		padding: 2rem;
+	}
+
+	.admin-form form {
+		display: grid;
+		gap: 1rem;
+	}
+
+	.admin-form label {
+		display: grid;
+		gap: 0.35rem;
+		font-size: 0.9rem;
+	}
+
+	.admin-form__checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.admin-form input,
+	.admin-form textarea {
+		padding: 0.6rem;
+		border-radius: 6px;
+		border: 1px solid var(--color-line);
+		background: var(--color-carbon-raised);
+		color: var(--color-cream);
+		font: inherit;
+	}
+
+	.admin-form__current-image {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: 0.9rem;
+	}
+
+	.admin-form__current-image img {
+		border-radius: 6px;
+		object-fit: cover;
+	}
+
+	.admin-form__actions {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+
+	.admin-form button {
+		padding: 0.65rem 1.25rem;
+		border-radius: 6px;
+		border: none;
+		background: var(--color-gold);
+		color: var(--color-carbon);
+		font-weight: 600;
+		cursor: pointer;
+	}
+</style>
