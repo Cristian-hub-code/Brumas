@@ -8,8 +8,18 @@ interface AdminSecrets {
 	ADMIN_SESSION_SECRET: string;
 }
 
-interface Env extends AdminSecrets {}
+interface CustomerSecrets {
+	CUSTOMER_SESSION_SECRET: string;
+}
+
+interface Env extends AdminSecrets, CustomerSecrets {}
 
 declare namespace Cloudflare {
-	interface Env extends AdminSecrets {}
+	interface Env extends AdminSecrets, CustomerSecrets {}
+}
+
+declare namespace App {
+	interface Locals {
+		customerId?: string;
+	}
 }

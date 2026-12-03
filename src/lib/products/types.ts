@@ -13,6 +13,11 @@ export interface ProductRecord {
 	updated_at: string;
 }
 
+export interface ParsedProductImage {
+	contentType: string;
+	bytes: ArrayBuffer;
+}
+
 export interface ParsedProductForm {
 	slug: string;
 	nameEs: string;
@@ -22,5 +27,5 @@ export interface ParsedProductForm {
 	priceCop: number;
 	stockQuantity: number;
 	isActive: boolean;
-	image: File | null;
+	image: ParsedProductImage | null;
 }

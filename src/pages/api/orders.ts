@@ -3,6 +3,7 @@ import type { APIRoute } from "astro";
 import { jsonResponse } from "../../lib/http";
 import { parseCheckoutRequest } from "../../lib/checkout/validate";
 import type { OrderLineResponse, ProductRow } from "../../lib/checkout/types";
+import { getSessionCustomerId } from "../../lib/customers/session";
 
 const MAX_REQUEST_BYTES = 16_000;
 const RESERVATION_HOURS = 24;
@@ -71,6 +72,12 @@ export const POST: APIRoute = async ({ request }) => {
 		}
 
 		const orderId = crypto.randomUUID();
+		// Optional: a logged-in customer's order gets linked to their account
+		// for order history. Guest checkout (no/invalid cookie) is unaffected.
+		const customerId = await getSessionCustomerId(
+			request.headers.get("cookie"),
+			env.CUSTOMER_SESSION_SECRET,
+		);
 		const privacyConsentAt = new Date().toISOString();
 		const reservationExpiresAt = new Date(
 			Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
@@ -168,12 +175,13 @@ export const POST: APIRoute = async ({ request }) => {
 		statements.unshift(
 			env.DB.prepare(`
 				INSERT INTO orders (
-					id, customer_name, customer_phone, department, city,
+					id, customer_id, customer_name, customer_phone, department, city,
 					delivery_address, notes, language, payment_method,
 					subtotal_cop, privacy_consent_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			`).bind(
 				orderId,
+				customerId,
 				checkout.customerName,
 				checkout.customerPhone,
 				checkout.department,
