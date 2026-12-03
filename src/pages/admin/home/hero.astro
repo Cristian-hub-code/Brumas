@@ -1,0 +1,179 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { homeFormError } from "../../../lib/home/messages";
+import { loadSettings } from "../../../lib/home/queries";
+
+export const prerender = false;
+
+const error = homeFormError(Astro.url);
+const settings = await loadSettings(env.DB);
+
+if (!settings) {
+	throw new Error("site_settings is empty: apply migrations/0005_home_content.sql.");
+}
+---
+
+<AdminLayout title="Editar portada" current="hero">
+	<a class="cms-back" href="/admin/home">← Tu página</a>
+	<p class="cms-kicker">Página de inicio</p>
+	<h1>Portada y textos</h1>
+	<p class="cms-lead">
+		Deja un campo vacío para que no se muestre (menos los marcados como obligatorios).
+	</p>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+
+	<form
+		method="post"
+		action="/api/admin/home/settings"
+		enctype="multipart/form-data"
+		class="cms-form"
+		data-restore
+	>
+		<fieldset>
+			<legend>Título principal</legend>
+			<label>
+				Frase pequeña de arriba
+				<input type="text" name="hero_eyebrow" maxlength="80" value={settings.hero_eyebrow} />
+				<span class="cms-help">Ejemplo: UN MOMENTO SOLO PARA TI</span>
+			</label>
+			<label>
+				Primera línea del título (obligatoria)
+				<input type="text" name="hero_title_start" maxlength="80" value={settings.hero_title_start} required />
+			</label>
+			<label>
+				Segunda línea, en cursiva dorada
+				<input type="text" name="hero_title_emphasis" maxlength="80" value={settings.hero_title_emphasis} />
+			</label>
+			<label>
+				Tercera línea
+				<input type="text" name="hero_title_end" maxlength="80" value={settings.hero_title_end} />
+			</label>
+			<label>
+				Párrafo debajo del título
+				<textarea name="hero_description" rows="3" maxlength="400">{settings.hero_description}</textarea>
+			</label>
+			<label>
+				Texto del botón
+				<input type="text" name="hero_button_label" maxlength="40" value={settings.hero_button_label} />
+				<span class="cms-help">El botón lleva a la primera sección visible.</span>
+			</label>
+			<label>
+				Nota pequeña al final
+				<input type="text" name="hero_note" maxlength="80" value={settings.hero_note} />
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Imagen de la portada</legend>
+			{settings.hero_image_url ? (
+				<>
+					<p class="cms-help">Foto actual (reemplaza al grano de café dibujado):</p>
+					<img class="cms-thumb" src={settings.hero_image_url} alt="" width="120" height="120" />
+					<label class="cms-check">
+						<input type="checkbox" name="remove_hero_image" />
+						Quitar la foto y volver al grano de café dibujado
+					</label>
+				</>
+			) : (
+				<p class="cms-help">Ahora se muestra el grano de café dibujado. Si subes una foto, la reemplaza.</p>
+			)}
+			<label>
+				{settings.hero_image_url ? "Reemplazar foto" : "Subir foto"} (PNG, JPG o WEBP, máx. 5MB)
+				<input type="file" name="hero_image" accept="image/png,image/jpeg,image/webp" />
+				<span class="cms-help">Se muestra en un círculo; una foto cuadrada se ve mejor.</span>
+			</label>
+			<label>
+				Descripción de la foto (para personas que no ven la imagen)
+				<input type="text" name="hero_image_alt" maxlength="160" value={settings.hero_image_alt} />
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Sello y texto vertical</legend>
+			<label>
+				Texto de arriba del sello
+				<input type="text" name="hero_seal_top" maxlength="20" value={settings.hero_seal_top} />
+			</label>
+			<label>
+				Letra grande del sello
+				<input type="text" name="hero_seal_mark" maxlength="3" value={settings.hero_seal_mark} />
+			</label>
+			<label>
+				Texto de abajo del sello
+				<input type="text" name="hero_seal_bottom" maxlength="20" value={settings.hero_seal_bottom} />
+			</label>
+			<label>
+				Texto vertical a la derecha
+				<input type="text" name="hero_caption" maxlength="60" value={settings.hero_caption} />
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Encabezado y pie de página</legend>
+			<label>
+				Texto debajo de BRUMAS en el encabezado
+				<input type="text" name="brand_descriptor" maxlength="60" value={settings.brand_descriptor} />
+			</label>
+			<label>
+				Botón de la esquina del encabezado
+				<input type="text" name="header_cta_label" maxlength="40" value={settings.header_cta_label} />
+				<span class="cms-help">
+					Los enlaces del menú se configuran en cada sección, en “Mostrar en el menú como”.
+				</span>
+			</label>
+			<label>
+				Frase del pie de página
+				<input type="text" name="footer_tagline" maxlength="120" value={settings.footer_tagline} />
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Tienda</legend>
+			<p class="cms-help">
+				Encabezado de la sección donde se ven los productos activos. Los productos se
+				editan en <a href="/admin">Productos</a>.
+			</p>
+			<label>
+				Frase pequeña de arriba
+				<input type="text" name="shop_eyebrow" maxlength="60" value={settings.shop_eyebrow} />
+			</label>
+			<label>
+				Título
+				<input type="text" name="shop_title" maxlength="80" value={settings.shop_title} />
+			</label>
+			<label>
+				Parte destacada del título
+				<input type="text" name="shop_title_emphasis" maxlength="80" value={settings.shop_title_emphasis} />
+				<span class="cms-help">Se ve en cursiva y dorado, después del título.</span>
+			</label>
+			<label>
+				Descripción
+				<textarea name="shop_description" rows="3" maxlength="400">{settings.shop_description}</textarea>
+			</label>
+			<label>
+				Nombre en el menú
+				<input type="text" name="shop_nav_label" maxlength="40" value={settings.shop_nav_label} />
+				<span class="cms-help">Vacío: la tienda no aparece en el menú de arriba.</span>
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Google y redes sociales</legend>
+			<label>
+				Título de la pestaña y de Google (obligatorio)
+				<input type="text" name="seo_title" maxlength="90" value={settings.seo_title} required />
+			</label>
+			<label>
+				Descripción para Google
+				<textarea name="seo_description" rows="2" maxlength="200">{settings.seo_description}</textarea>
+			</label>
+		</fieldset>
+
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Guardar cambios</button>
+			<a href="/admin/home" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+</AdminLayout>

@@ -1,0 +1,67 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import AdminEnhance from "../components/admin/AdminEnhance.astro";
+import "../styles/admin.css";
+
+type Current = "products" | "home" | "hero" | "theme" | "contact";
+
+interface Props {
+	title: string;
+	current: Current;
+}
+
+const { title, current } = Astro.props;
+
+const groups: { label: string; items: { key: Current; href: string; label: string; icon: string }[] }[] = [
+	{
+		label: "Página de inicio",
+		items: [
+			{ key: "home", href: "/admin/home", label: "Secciones", icon: "▤" },
+			{ key: "hero", href: "/admin/home/hero", label: "Portada y textos", icon: "✦" },
+			{ key: "theme", href: "/admin/home/apariencia", label: "Apariencia", icon: "◐" },
+			{ key: "contact", href: "/admin/home/contacto", label: "Contacto y redes", icon: "✉" },
+		],
+	},
+	{
+		label: "Tienda",
+		items: [{ key: "products", href: "/admin", label: "Productos", icon: "◈" }],
+	},
+];
+---
+
+<BaseLayout title={`${title} — Panel Brumas`} description="Panel administrativo de Brumas">
+	<div class="cms-app">
+		<aside class="cms-sidebar">
+			<a class="cms-sidebar__brand" href="/admin/home">
+				<img src="/images/marca/brumas-montanas-cuadrado.jpg" alt="" width="40" height="40" />
+				<span>
+					BRUMAS
+					<small>Panel</small>
+				</span>
+			</a>
+			<nav aria-label="Panel administrativo">
+				{groups.map((group) => (
+					<div class="cms-sidebar__group">
+						<p class="cms-sidebar__label">{group.label}</p>
+						{group.items.map((item) => (
+							<a href={item.href} aria-current={current === item.key ? "page" : undefined}>
+								<span aria-hidden="true">{item.icon}</span>
+								{item.label}
+							</a>
+						))}
+					</div>
+				))}
+			</nav>
+			<div class="cms-sidebar__footer">
+				<a href="/" target="_blank" rel="noopener">Ver sitio ↗</a>
+				<form method="post" action="/api/admin/logout" class="cms-inline-form">
+					<button type="submit" class="cms-link-button">Cerrar sesión</button>
+				</form>
+			</div>
+		</aside>
+		<main class="cms-main">
+			<slot />
+		</main>
+	</div>
+	<AdminEnhance />
+</BaseLayout>

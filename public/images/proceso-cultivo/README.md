@@ -13,6 +13,9 @@ bucket R2, no aquí.
    - `recoleccion-grano.jpg`
    - `secado-al-sol.jpg`
    - `tueste-tradicional.jpg`
-3. Cada archivo queda disponible públicamente en `/images/proceso-cultivo/<nombre-del-archivo>`
-   (por ejemplo, `/images/proceso-cultivo/finca-vista-general.jpg`), listo para usarse
-   en `src/pages/index.astro` o en cualquier componente cuando se construya esa sección.
+3. Para que la foto se vea en el sitio, pon su ruta (`/images/proceso-cultivo/<archivo>`) en
+   una sección de la página de inicio. Las secciones que ya las usan las crea
+   `migrations/0007_home_origin_story.sql`. Si cambias el nombre de un archivo que ya se usa,
+   esa sección se queda sin foto.
+4. Cada archivo queda disponible públicamente en `/images/proceso-cultivo/<nombre-del-archivo>`
+   (por ejemplo, `/images/proceso-cultivo/finca-vista-general.jpg`).

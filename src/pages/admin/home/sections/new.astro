@@ -1,0 +1,45 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import SectionFields from "../../../../components/admin/SectionFields.astro";
+import { homeFormError } from "../../../../lib/home/messages";
+import { SECTION_KIND_LABELS, isSectionKind } from "../../../../lib/home/types";
+
+export const prerender = false;
+
+const kind = Astro.url.searchParams.get("kind");
+if (!isSectionKind(kind)) {
+	return Astro.redirect("/admin/home");
+}
+
+const error = homeFormError(Astro.url);
+---
+
+<AdminLayout title="Nueva sección" current="home">
+	<a class="cms-back" href="/admin/home">← Tu página</a>
+	<p class="cms-kicker">Nueva sección</p>
+	<h1>{SECTION_KIND_LABELS[kind]}</h1>
+	<p class="cms-lead">
+		{kind === "gallery"
+			? "Primero escribe los textos y guarda; después podrás agregar las fotos."
+			: "Se agrega al final de la página. Luego puedes moverla con las flechas."}
+	</p>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+
+	<form
+		method="post"
+		action="/api/admin/home/sections"
+		enctype="multipart/form-data"
+		class="cms-form"
+		data-restore
+	>
+		<input type="hidden" name="kind" value={kind} />
+		<SectionFields kind={kind} section={null} />
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">
+				{kind === "gallery" ? "Crear y agregar fotos" : "Agregar sección"}
+			</button>
+			<a href="/admin/home" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+</AdminLayout>

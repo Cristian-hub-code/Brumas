@@ -1,0 +1,48 @@
+<script>
+	// Forms post to /api/* and come back via redirect, so on ?error= the typed
+	// values are gone. Keep them in sessionStorage across that one round-trip.
+	// Passwords, files and hidden fields are never stored.
+	const SKIPPED_TYPES = new Set(["password", "file", "hidden", "submit"]);
+	const hasError = new URLSearchParams(location.search).has("error");
+	const forms = document.querySelectorAll<HTMLFormElement>("form[data-restore]");
+
+	forms.forEach((form, index) => {
+		const key = `bruma-form:${location.pathname}:${index}`;
+		const saved = sessionStorage.getItem(key);
+		sessionStorage.removeItem(key);
+
+		if (hasError && saved) {
+			const values = JSON.parse(saved) as Record<string, string | boolean>;
+			for (const [name, value] of Object.entries(values)) {
+				const field = form.elements.namedItem(name);
+				if (field instanceof HTMLInputElement && field.type === "checkbox") {
+					field.checked = value === true;
+				} else if (
+					field instanceof HTMLInputElement ||
+					field instanceof HTMLTextAreaElement
+				) {
+					field.value = String(value);
+				}
+			}
+		}
+
+		form.addEventListener("submit", () => {
+			const values: Record<string, string | boolean> = {};
+			for (const field of Array.from(form.elements)) {
+				if (
+					!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||
+					!field.name ||
+					field.disabled ||
+					(field instanceof HTMLInputElement && SKIPPED_TYPES.has(field.type))
+				) {
+					continue;
+				}
+				values[field.name] =
+					field instanceof HTMLInputElement && field.type === "checkbox"
+						? field.checked
+						: field.value;
+			}
+			sessionStorage.setItem(key, JSON.stringify(values));
+		});
+	});
+</script>

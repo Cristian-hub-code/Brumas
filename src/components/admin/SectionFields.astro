@@ -1,0 +1,112 @@
+---
+// Fields of the add/edit section form. Which ones appear depends on the kind;
+// lib/home/validate.ts applies the same rules on the server.
+import type { HomeSection, SectionKind } from "../../lib/home/types";
+import { isTitleRequired, sectionImageMode } from "../../lib/home/validate";
+import { videoPageUrl } from "../../lib/home/video";
+
+interface Props {
+	kind: SectionKind;
+	section: HomeSection | null;
+}
+
+const { kind, section } = Astro.props;
+const titleRequired = isTitleRequired(kind);
+const imageMode = sectionImageMode(kind);
+const videoUrl =
+	section?.video_provider && section.video_id
+		? videoPageUrl(section.video_provider, section.video_id)
+		: "";
+const bodyRows = kind === "story" ? 14 : 5;
+---
+
+<fieldset>
+	<legend>Textos</legend>
+	<label>
+		Etiqueta pequeña
+		<input type="text" name="eyebrow" maxlength="60" value={section?.eyebrow ?? ""} />
+		<span class="cms-help">Va junto al número de la sección. Ejemplo: LA ESENCIA BRUMAS</span>
+	</label>
+	<label>
+		Título{titleRequired ? " (obligatorio)" : ""}
+		<input type="text" name="title" maxlength="160" value={section?.title ?? ""} required={titleRequired} />
+	</label>
+	<label>
+		Final del título en cursiva dorada
+		<input type="text" name="title_emphasis" maxlength="120" value={section?.title_emphasis ?? ""} />
+		<span class="cms-help">Se escribe a continuación del título. Ejemplo: lo esencial.</span>
+	</label>
+	<label>
+		{kind === "story" ? "Historia" : kind === "gallery" || kind === "video" ? "Texto (opcional)" : "Texto"}
+		<textarea name="body" rows={bodyRows} maxlength="6000">{section?.body ?? ""}</textarea>
+		<span class="cms-help">Deja una línea en blanco para empezar un párrafo nuevo.</span>
+	</label>
+</fieldset>
+
+{imageMode && (
+	<fieldset>
+		<legend>Foto</legend>
+		{section?.image_url && (
+			<>
+				<img class="cms-thumb" src={section.image_url} alt="" width="160" height="120" />
+				{imageMode === "optional" && (
+					<label class="cms-check">
+						<input type="checkbox" name="remove_image" />
+						Quitar la foto
+					</label>
+				)}
+			</>
+		)}
+		<label>
+			{section?.image_url ? "Reemplazar foto" : "Subir foto"}
+			{imageMode === "required" && !section?.image_url ? " (obligatoria)" : ""} — PNG, JPG o WEBP,
+			máx. 5MB
+			<input
+				type="file"
+				name="image"
+				accept="image/png,image/jpeg,image/webp"
+				required={imageMode === "required" && !section?.image_url}
+			/>
+		</label>
+		<label>
+			Descripción de la foto (para personas que no ven la imagen)
+			<input type="text" name="image_alt" maxlength="160" value={section?.image_alt ?? ""} />
+		</label>
+		{kind === "image_text" && (
+			<label>
+				Posición de la foto
+				<select name="image_side">
+					<option value="left" selected={section?.image_side !== "right"}>A la izquierda del texto</option>
+					<option value="right" selected={section?.image_side === "right"}>A la derecha del texto</option>
+				</select>
+			</label>
+		)}
+	</fieldset>
+)}
+
+{kind === "video" && (
+	<fieldset>
+		<legend>Video</legend>
+		<label>
+			Enlace de YouTube o Vimeo (obligatorio)
+			<input type="url" name="video_url" maxlength="500" value={videoUrl} required />
+			<span class="cms-help">
+				Copia el enlace desde el navegador o desde el botón “Compartir” del video. Ejemplo:
+				https://www.youtube.com/watch?v=… o https://vimeo.com/…
+			</span>
+		</label>
+	</fieldset>
+)}
+
+<fieldset>
+	<legend>Opciones</legend>
+	<label>
+		Mostrar en el menú superior como
+		<input type="text" name="nav_label" maxlength="40" value={section?.nav_label ?? ""} />
+		<span class="cms-help">Déjalo vacío si esta sección no debe aparecer en el menú.</span>
+	</label>
+	<label class="cms-check">
+		<input type="checkbox" name="is_visible" checked={section ? !!section.is_visible : true} />
+		Visible en el sitio
+	</label>
+</fieldset>

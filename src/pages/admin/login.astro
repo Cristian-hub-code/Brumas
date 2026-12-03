@@ -1,68 +1,130 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import "../../styles/admin.css";
 
 const hasError = Astro.url.searchParams.get("error") === "1";
 export const prerender = false;
 ---
 
-<BaseLayout title="Acceso administrador — Bruma" description="Panel administrativo de Bruma">
-	<main class="admin-auth">
-		<form class="admin-auth__form" method="post" action="/api/admin/login">
-			<h1>Acceso administrador</h1>
-			{hasError && <p class="admin-auth__error">Usuario o contraseña incorrectos.</p>}
+<BaseLayout title="Acceso administrador — Brumas" description="Panel administrativo de Brumas">
+	<main class="cms-app cms-login">
+		<aside class="cms-login__art" aria-hidden="true">
+			<p class="cms-login__art-brand">BRUMAS</p>
+			<p class="cms-login__art-tagline">Café de especialidad</p>
+		</aside>
+		<div class="cms-login__panel">
+		<form class="cms-login__card cms-form" method="post" action="/api/admin/login">
+			<div>
+				<h1>Panel de administración</h1>
+				<p class="cms-lead">Entra para editar la página y los productos.</p>
+			</div>
+			{hasError && (
+				<p class="cms-alert cms-alert--error" role="alert">Usuario o contraseña incorrectos.</p>
+			)}
 			<label>
 				Usuario
-				<input type="text" name="username" autocomplete="username" required />
+				<input type="text" name="username" autocomplete="username" required autofocus />
 			</label>
 			<label>
 				Contraseña
 				<input type="password" name="password" autocomplete="current-password" required />
 			</label>
-			<button type="submit">Ingresar</button>
+			<button type="submit" class="cms-button">Ingresar</button>
+			<a class="cms-help" href="/">← Volver al sitio</a>
 		</form>
+		</div>
 	</main>
 </BaseLayout>
 
 <style>
-	.admin-auth {
+	/* Pantalla dividida: la ilustración de la marca a la izquierda y el formulario a la derecha. */
+	.cms-login {
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+	}
+
+	.cms-login__art {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		padding: 3rem;
+		overflow: hidden;
+		background:
+			linear-gradient(to top, rgb(14 13 12 / 92%) 0%, rgb(14 13 12 / 20%) 55%, rgb(14 13 12 / 45%) 100%),
+			url("/images/marca/brumas-montanas-cuadrado.jpg") center / cover;
+	}
+
+	.cms-login__art-brand {
+		margin: 0;
+		color: #f3eee5;
+		font-family: "Bodoni 72", Didot, "Times New Roman", serif;
+		font-size: clamp(2.6rem, 5vw, 4rem);
+		letter-spacing: 0.22em;
+		line-height: 1;
+	}
+
+	.cms-login__art-tagline {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		margin: 1rem 0 0;
+		color: var(--cms-accent);
+		font-size: 0.78rem;
+		letter-spacing: 0.24em;
+		text-transform: uppercase;
+	}
+
+	.cms-login__art-tagline::before {
+		width: 2.5rem;
+		height: 1px;
+		background: var(--cms-accent);
+		content: "";
+	}
+
+	.cms-login__panel {
 		display: grid;
 		place-items: center;
-		min-height: 100vh;
-		padding: 2rem;
+		padding: 2rem 1.25rem;
+		background: radial-gradient(circle at 70% 20%, rgb(212 176 106 / 7%), transparent 60%);
 	}
 
-	.admin-auth__form {
-		display: grid;
-		gap: 1rem;
-		width: min(360px, 100%);
+	.cms-login__card {
+		width: min(400px, 100%);
+		padding: 2.25rem;
+		border: 1px solid var(--cms-line);
+		border-radius: 18px;
+		background: linear-gradient(180deg, var(--cms-surface-2), var(--cms-surface));
+		box-shadow: 0 30px 60px -30px rgb(0 0 0 / 70%);
 	}
 
-	.admin-auth__form label {
-		display: grid;
-		gap: 0.35rem;
-		font-size: 0.9rem;
+	.cms-login h1 {
+		margin: 0 0 0.4rem;
+		font-family: "Bodoni 72", Didot, "Times New Roman", serif;
+		font-size: 1.8rem;
+		font-weight: 400;
 	}
 
-	.admin-auth__form input {
-		padding: 0.6rem;
-		border-radius: 6px;
-		border: 1px solid var(--color-line);
-		background: var(--color-carbon-raised);
-		color: var(--color-cream);
+	.cms-login .cms-lead {
+		margin: 0;
 	}
 
-	.admin-auth__form button {
-		padding: 0.65rem;
-		border-radius: 6px;
-		border: none;
-		background: var(--color-gold);
-		color: var(--color-carbon);
-		font-weight: 600;
-		cursor: pointer;
+	.cms-login .cms-button {
+		width: 100%;
 	}
 
-	.admin-auth__error {
-		color: #e07a7a;
-		font-size: 0.9rem;
+	@media (max-width: 820px) {
+		.cms-login {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+		}
+
+		.cms-login__art {
+			min-height: 200px;
+			padding: 1.5rem;
+		}
+
+		.cms-login__art-brand {
+			font-size: 2rem;
+		}
 	}
 </style>

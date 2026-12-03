@@ -1,0 +1,233 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { homeFormError, homeFormSuccess } from "../../../lib/home/messages";
+import { loadSettings } from "../../../lib/home/queries";
+import {
+	DEFAULT_THEME,
+	FONT_OPTIONS,
+	THEME_PRESETS,
+	contrastRatio,
+	isFontKey,
+	readHexColor,
+	type FontKey,
+} from "../../../lib/home/theme";
+
+export const prerender = false;
+
+const error = homeFormError(Astro.url);
+const success = homeFormSuccess(Astro.url);
+const settings = await loadSettings(env.DB);
+
+const background = readHexColor(settings?.theme_background ?? null) ?? DEFAULT_THEME.theme_background;
+const accent = readHexColor(settings?.theme_accent ?? null) ?? DEFAULT_THEME.theme_accent;
+const text = readHexColor(settings?.theme_text ?? null) ?? DEFAULT_THEME.theme_text;
+const fontDisplay: FontKey = isFontKey(settings?.theme_font_display)
+	? settings.theme_font_display
+	: DEFAULT_THEME.theme_font_display;
+const fontBody: FontKey = isFontKey(settings?.theme_font_body)
+	? settings.theme_font_body
+	: DEFAULT_THEME.theme_font_body;
+
+const textContrast = contrastRatio(background, text);
+const accentContrast = contrastRatio(background, accent);
+const fontEntries = Object.entries(FONT_OPTIONS) as [FontKey, (typeof FONT_OPTIONS)[FontKey]][];
+const fontStacks = Object.fromEntries(fontEntries.map(([key, font]) => [key, font.stack]));
+---
+
+<AdminLayout title="Apariencia" current="theme">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Página de inicio</p>
+			<h1>Apariencia</h1>
+			<p class="cms-lead">
+				Colores y letras de todo el sitio. Elige una combinación lista o ajusta cada color a tu
+				gusto.
+			</p>
+		</div>
+	</header>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	<section class="cms-card">
+		<h2>Combinaciones listas</h2>
+		<p class="cms-lead">Un clic y se aplica. Después puedes retocar los colores abajo.</p>
+		<form method="post" action="/api/admin/home/theme" class="cms-presets">
+			{THEME_PRESETS.map((preset) => {
+				const isCurrent =
+					preset.theme.theme_background === background &&
+					preset.theme.theme_accent === accent &&
+					preset.theme.theme_text === text &&
+					preset.theme.theme_font_display === fontDisplay &&
+					preset.theme.theme_font_body === fontBody;
+				return (
+					<button
+						type="submit"
+						name="preset"
+						value={preset.key}
+						class="cms-preset"
+						aria-pressed={isCurrent ? "true" : "false"}
+						style={`--p-bg: ${preset.theme.theme_background}; --p-accent: ${preset.theme.theme_accent}; --p-text: ${preset.theme.theme_text}; --p-font: ${FONT_OPTIONS[preset.theme.theme_font_display].stack}`}
+					>
+						<span class="cms-preset__sample" aria-hidden="true">
+							<span class="cms-preset__title">Aa</span>
+							<span class="cms-preset__bar"></span>
+						</span>
+						<span class="cms-preset__label">
+							{preset.label}
+							{isCurrent && <small>En uso</small>}
+						</span>
+					</button>
+				);
+			})}
+		</form>
+	</section>
+
+	<div class="cms-split">
+		<form method="post" action="/api/admin/home/theme" class="cms-form" data-theme-form>
+			<fieldset>
+				<legend>Colores</legend>
+				<label class="cms-color">
+					<input type="color" name="theme_background" value={background} />
+					<span>
+						Fondo
+						<span class="cms-help">El color de toda la página.</span>
+					</span>
+					<output class="cms-color__hex" data-hex-for="theme_background">{background}</output>
+				</label>
+				<label class="cms-color">
+					<input type="color" name="theme_accent" value={accent} />
+					<span>
+						Acento
+						<span class="cms-help">Botones, títulos en cursiva, líneas y detalles.</span>
+					</span>
+					<output class="cms-color__hex" data-hex-for="theme_accent">{accent}</output>
+				</label>
+				<label class="cms-color">
+					<input type="color" name="theme_text" value={text} />
+					<span>
+						Texto
+						<span class="cms-help">Títulos y párrafos.</span>
+					</span>
+					<output class="cms-color__hex" data-hex-for="theme_text">{text}</output>
+				</label>
+				<p
+					class:list={["cms-contrast", { "cms-contrast--bad": textContrast < 4.5 || accentContrast < 3 }]}
+					data-contrast
+					role="status"
+				>
+					{textContrast < 4.5 || accentContrast < 3
+						? "Ojo: con estos colores el texto puede leerse con dificultad. Aumenta la diferencia entre fondo y texto."
+						: "Buena legibilidad: el texto se distingue bien del fondo."}
+				</p>
+			</fieldset>
+
+			<fieldset>
+				<legend>Letras</legend>
+				<label>
+					Títulos
+					<select name="theme_font_display">
+						{fontEntries.map(([key, font]) => (
+							<option value={key} selected={key === fontDisplay} style={`font-family: ${font.stack}`}>
+								{font.label}
+							</option>
+						))}
+					</select>
+				</label>
+				<label>
+					Texto corrido
+					<select name="theme_font_body">
+						{fontEntries.map(([key, font]) => (
+							<option value={key} selected={key === fontBody} style={`font-family: ${font.stack}`}>
+								{font.label}
+							</option>
+						))}
+					</select>
+				</label>
+				<p class="cms-help">
+					Son letras que ya traen los computadores y celulares, así la página carga rápido.
+				</p>
+			</fieldset>
+
+			<div class="cms-actions cms-actions--sticky">
+				<button type="submit" class="cms-button">Guardar apariencia</button>
+				<a href="/admin/home/apariencia" class="cms-button cms-button--ghost">Descartar cambios</a>
+			</div>
+		</form>
+
+		<aside class="cms-theme-preview" aria-label="Vista previa de la apariencia" data-theme-preview>
+			<p class="cms-kicker">Vista previa</p>
+			<div
+				class="cms-theme-preview__page"
+				style={`--t-bg: ${background}; --t-accent: ${accent}; --t-text: ${text}; --t-display: ${FONT_OPTIONS[fontDisplay].stack}; --t-body: ${FONT_OPTIONS[fontBody].stack}`}
+			>
+				<div class="cms-theme-preview__header">
+					<span class="cms-theme-preview__brand">BRUMAS</span>
+					<span class="cms-theme-preview__nav">Esencia · Origen · Contacto</span>
+				</div>
+				<p class="cms-theme-preview__eyebrow">— {settings?.hero_eyebrow || "UN MOMENTO SOLO PARA TI"}</p>
+				<p class="cms-theme-preview__title">
+					{settings?.hero_title_start || "El café sabe"}
+					<em>{settings?.hero_title_emphasis || "mejor cuando"}</em>
+				</p>
+				<p class="cms-theme-preview__body">
+					{settings?.hero_description || "Una invitación a disfrutar el café con calma."}
+				</p>
+				<span class="cms-theme-preview__button">{settings?.hero_button_label || "Descubre"} ↘</span>
+			</div>
+			<p class="cms-help">
+				Así se verán los colores y letras. Para ver la página completa, guarda y abre{" "}
+				<a href="/" target="_blank" rel="noopener">el sitio ↗</a>.
+			</p>
+		</aside>
+	</div>
+</AdminLayout>
+
+<script is:inline define:vars={{ fontStacks }}>
+	// Solo mejora la experiencia: actualiza la vista previa mientras eliges.
+	// El formulario se guarda igual sin JavaScript.
+	(() => {
+		const form = document.querySelector("[data-theme-form]");
+		const page = document.querySelector(".cms-theme-preview__page");
+		const contrast = document.querySelector("[data-contrast]");
+		if (!form || !page) return;
+
+		const lum = (hex) => {
+			const c = [1, 3, 5].map((i) => {
+				const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+				return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+		};
+		const ratio = (a, b) => {
+			const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+			return (x + 0.05) / (y + 0.05);
+		};
+
+		const update = () => {
+			const data = new FormData(form);
+			const bg = data.get("theme_background");
+			const accent = data.get("theme_accent");
+			const text = data.get("theme_text");
+			page.style.setProperty("--t-bg", bg);
+			page.style.setProperty("--t-accent", accent);
+			page.style.setProperty("--t-text", text);
+			page.style.setProperty("--t-display", fontStacks[data.get("theme_font_display")] ?? "");
+			page.style.setProperty("--t-body", fontStacks[data.get("theme_font_body")] ?? "");
+			for (const out of form.querySelectorAll("[data-hex-for]")) {
+				out.textContent = data.get(out.dataset.hexFor);
+			}
+			if (contrast) {
+				const bad = ratio(bg, text) < 4.5 || ratio(bg, accent) < 3;
+				contrast.classList.toggle("cms-contrast--bad", bad);
+				contrast.textContent = bad
+					? "Ojo: con estos colores el texto puede leerse con dificultad. Aumenta la diferencia entre fondo y texto."
+					: "Buena legibilidad: el texto se distingue bien del fondo.";
+			}
+		};
+
+		form.addEventListener("input", update);
+		form.addEventListener("change", update);
+	})();
+</script>

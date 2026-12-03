@@ -1,9 +1,13 @@
 ---
 import { env } from "cloudflare:workers";
-import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import ProductFields from "../../../../components/admin/ProductFields.astro";
 import type { ProductRecord } from "../../../../lib/products/types";
+import { productFormError } from "../../../../lib/products/messages";
 
 export const prerender = false;
+
+const error = productFormError(Astro.url);
 
 const { id } = Astro.params;
 const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
@@ -13,121 +17,40 @@ const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
 if (!product) {
 	return Astro.redirect("/admin");
 }
+
+const action = `/api/admin/products/${product.id}`;
 ---
 
-<BaseLayout title="Editar producto — Panel Bruma" description="Editar un producto existente">
-	<main class="admin-form">
-		<h1>Editar producto</h1>
-		<form method="post" action={`/api/admin/products/${product.id}`} enctype="multipart/form-data">
-			<label>
-				Slug (identificador en URL)
-				<input type="text" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" value={product.slug} required />
-			</label>
-			<label>
-				Nombre (Español)
-				<input type="text" name="nameEs" value={product.name_es} required />
-			</label>
-			<label>
-				Nombre (Inglés)
-				<input type="text" name="nameEn" value={product.name_en} required />
-			</label>
-			<label>
-				Descripción (Español)
-				<textarea name="descriptionEs" rows="3">{product.description_es}</textarea>
-			</label>
-			<label>
-				Descripción (Inglés)
-				<textarea name="descriptionEn" rows="3">{product.description_en}</textarea>
-			</label>
-			<label>
-				Precio (COP)
-				<input type="number" name="priceCop" min="0" step="1" value={product.price_cop} required />
-			</label>
-			<label>
-				Stock disponible
-				<input type="number" name="stockQuantity" min="0" step="1" value={product.stock_quantity} required />
-			</label>
-			<label class="admin-form__checkbox">
-				<input type="checkbox" name="isActive" checked={!!product.is_active} />
-				Producto activo (visible en la tienda)
-			</label>
-			{product.image_url && (
-				<p class="admin-form__current-image">
-					Foto actual: <img src={product.image_url} alt={product.name_es} width="80" height="80" />
-				</p>
-			)}
-			<label>
-				Reemplazar foto (opcional, PNG, JPG o WEBP, máx. 5MB)
-				<input type="file" name="image" accept="image/png,image/jpeg,image/webp" />
-			</label>
-			<div class="admin-form__actions">
-				<button type="submit">Guardar cambios</button>
-				<a href="/admin">Cancelar</a>
-			</div>
+<AdminLayout title="Editar producto" current="products">
+	<a class="cms-back" href="/admin">← Productos</a>
+	<p class="cms-kicker">
+		Editar producto ·{" "}
+		{product.is_active ? "Activo" : "Inactivo"}
+	</p>
+	<h1>{product.name_es}</h1>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+
+	<form method="post" action={action} enctype="multipart/form-data" class="cms-form cms-form--narrow" data-restore>
+		<ProductFields product={product} />
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Guardar cambios</button>
+			<a href="/admin" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+
+	<section class="cms-card cms-form--narrow" style="margin-top: 2.5rem">
+		<h2>{product.is_active ? "Desactivar producto" : "Activar producto"}</h2>
+		<p class="cms-lead">
+			{product.is_active
+				? "Deja de poderse comprar, pero no se borra: los pedidos anteriores lo siguen mostrando y puedes activarlo cuando quieras."
+				: "Vuelve a poderse comprar en la tienda."}
+		</p>
+		<form method="post" action={action}>
+			<input type="hidden" name="_action" value={product.is_active ? "deactivate" : "activate"} />
+			<button type="submit" class:list={["cms-button", { "cms-button--ghost": product.is_active }]}>
+				{product.is_active ? "Desactivar" : "Activar"}
+			</button>
 		</form>
-	</main>
-</BaseLayout>
-
-<style>
-	.admin-form {
-		max-width: 560px;
-		margin: 0 auto;
-		padding: 2rem;
-	}
-
-	.admin-form form {
-		display: grid;
-		gap: 1rem;
-	}
-
-	.admin-form label {
-		display: grid;
-		gap: 0.35rem;
-		font-size: 0.9rem;
-	}
-
-	.admin-form__checkbox {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.admin-form input,
-	.admin-form textarea {
-		padding: 0.6rem;
-		border-radius: 6px;
-		border: 1px solid var(--color-line);
-		background: var(--color-carbon-raised);
-		color: var(--color-cream);
-		font: inherit;
-	}
-
-	.admin-form__current-image {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		font-size: 0.9rem;
-	}
-
-	.admin-form__current-image img {
-		border-radius: 6px;
-		object-fit: cover;
-	}
-
-	.admin-form__actions {
-		display: flex;
-		gap: 1rem;
-		align-items: center;
-	}
-
-	.admin-form button {
-		padding: 0.65rem 1.25rem;
-		border-radius: 6px;
-		border: none;
-		background: var(--color-gold);
-		color: var(--color-carbon);
-		font-weight: 600;
-		cursor: pointer;
-	}
-</style>
+	</section>
+</AdminLayout>

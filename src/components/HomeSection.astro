@@ -1,0 +1,113 @@
+---
+import { paragraphs, sectionAnchor } from "../lib/home/queries";
+import type { HomeSectionWithImages } from "../lib/home/types";
+import { videoEmbedUrl } from "../lib/home/video";
+
+interface Props {
+	section: HomeSectionWithImages;
+	// 1-based position among the visible sections, shown as "01", "02"…
+	number: number;
+}
+
+const { section, number } = Astro.props;
+const anchor = sectionAnchor(section.id);
+const titleId = `${anchor}-title`;
+const hasTitle = section.title !== "" || section.title_emphasis !== "";
+const label = hasTitle ? undefined : section.eyebrow || undefined;
+const bodyParagraphs = paragraphs(section.body);
+const marker = String(number).padStart(2, "0");
+const videoSrc =
+	section.kind === "video" && section.video_provider && section.video_id
+		? videoEmbedUrl(section.video_provider, section.video_id)
+		: null;
+---
+
+{section.kind === "text" ? (
+	<section class="essence" id={anchor} aria-labelledby={hasTitle ? titleId : undefined} aria-label={label}>
+		<div class="essence__marker">
+			<span>{marker}</span>
+			{section.eyebrow && <span>{section.eyebrow}</span>}
+		</div>
+		<div class="essence__content">
+			{hasTitle && (
+				<h2 id={titleId}>
+					{section.title} {section.title_emphasis && <em>{section.title_emphasis}</em>}
+				</h2>
+			)}
+			{bodyParagraphs.map((paragraph) => <p>{paragraph}</p>)}
+		</div>
+	</section>
+) : (
+	<section
+		class:list={[
+			"home-section",
+			`home-section--${section.kind}`,
+			{ "home-section--image-right": section.image_side === "right" },
+		]}
+		id={anchor}
+		aria-labelledby={hasTitle ? titleId : undefined}
+		aria-label={label}
+	>
+		<div class="section-marker">
+			<span>{marker}</span>
+			{section.eyebrow && <span>{section.eyebrow}</span>}
+		</div>
+
+		{section.kind === "story" && section.image_url && (
+			<img
+				class="home-section__cover"
+				src={section.image_url}
+				alt={section.image_alt}
+				loading="lazy"
+				decoding="async"
+			/>
+		)}
+
+		<div class="home-section__body">
+			{section.kind === "image_text" && section.image_url && (
+				<img
+					class="home-section__photo"
+					src={section.image_url}
+					alt={section.image_alt}
+					loading="lazy"
+					decoding="async"
+				/>
+			)}
+
+			<div class="home-section__copy">
+				{hasTitle && (
+					<h2 id={titleId}>
+						{section.title} {section.title_emphasis && <em>{section.title_emphasis}</em>}
+					</h2>
+				)}
+				{bodyParagraphs.map((paragraph) => <p>{paragraph}</p>)}
+			</div>
+		</div>
+
+		{section.kind === "gallery" && section.images.length > 0 && (
+			<ul class="gallery-grid">
+				{section.images.map((image) => (
+					<li>
+						<figure>
+							<img src={image.image_url} alt={image.caption} loading="lazy" decoding="async" />
+							{image.caption && <figcaption>{image.caption}</figcaption>}
+						</figure>
+					</li>
+				))}
+			</ul>
+		)}
+
+		{videoSrc && (
+			<div class="video-frame">
+				<iframe
+					src={videoSrc}
+					title={section.title || "Video"}
+					loading="lazy"
+					allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+					allowfullscreen
+					referrerpolicy="strict-origin-when-cross-origin"
+				></iframe>
+			</div>
+		)}
+	</section>
+)}

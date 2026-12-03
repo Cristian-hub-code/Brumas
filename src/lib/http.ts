@@ -8,6 +8,10 @@ export function jsonResponse(body: unknown, status: number): Response {
 	});
 }
 
+export function redirectTo(location: string): Response {
+	return new Response(null, { status: 303, headers: { Location: location } });
+}
+
 // Content-Length is attacker-controlled and optional (e.g. chunked transfer
 // encoding omits it), so it can only reject obviously-oversized requests
 // early. The real limit is enforced after the body is actually read, the

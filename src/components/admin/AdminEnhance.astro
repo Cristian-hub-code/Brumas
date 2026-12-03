@@ -1,0 +1,104 @@
+---
+// Mejoras del panel que solo funcionan con JavaScript. Sin JS todo sigue
+// funcionando con formularios POST normales; esto solo ayuda:
+// - contador de caracteres en los campos con maxlength,
+// - vista previa de la foto elegida antes de subirla (y aviso si pesa más de 5MB),
+// - aviso al salir de la página con cambios sin guardar,
+// - botón "Guardando…" para no enviar dos veces.
+---
+
+<script>
+	const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+	function setupCounters(root: ParentNode) {
+		const fields = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+			".cms-form input[maxlength]:not([type=hidden]):not([type=color]), .cms-form textarea[maxlength]",
+		);
+		for (const field of fields) {
+			const max = field.maxLength;
+			if (max <= 0 || max > 6000) continue;
+			const counter = document.createElement("span");
+			counter.className = "cms-counter";
+			counter.setAttribute("aria-hidden", "true");
+			const update = () => {
+				const left = max - field.value.length;
+				counter.textContent = `${field.value.length}/${max}`;
+				counter.classList.toggle("cms-counter--near", left <= Math.max(5, max * 0.1));
+			};
+			field.insertAdjacentElement("afterend", counter);
+			field.addEventListener("input", update);
+			update();
+		}
+	}
+
+	function setupImagePreviews(root: ParentNode) {
+		for (const input of root.querySelectorAll<HTMLInputElement>('input[type="file"][accept^="image"]')) {
+			const preview = document.createElement("div");
+			preview.className = "cms-upload-preview";
+			preview.setAttribute("aria-live", "polite");
+			input.insertAdjacentElement("afterend", preview);
+
+			input.addEventListener("change", () => {
+				for (const img of preview.querySelectorAll("img")) URL.revokeObjectURL(img.src);
+				preview.replaceChildren();
+				for (const file of Array.from(input.files ?? [])) {
+					const item = document.createElement("figure");
+					if (file.type.startsWith("image/")) {
+						const img = document.createElement("img");
+						img.src = URL.createObjectURL(file);
+						img.alt = "";
+						item.appendChild(img);
+					}
+					const caption = document.createElement("figcaption");
+					const sizeMb = (file.size / 1024 / 1024).toFixed(1);
+					if (file.size > MAX_IMAGE_BYTES) {
+						caption.className = "cms-upload-preview__error";
+						caption.textContent = `${file.name}: pesa ${sizeMb}MB, el máximo es 5MB.`;
+					} else {
+						caption.textContent = `${file.name} · ${sizeMb}MB`;
+					}
+					item.appendChild(caption);
+					preview.appendChild(item);
+				}
+			});
+		}
+	}
+
+	function setupUnsavedWarning() {
+		const forms = document.querySelectorAll<HTMLFormElement>("form[data-restore], form[data-theme-form]");
+		let dirty = false;
+		for (const form of forms) {
+			form.addEventListener("input", () => (dirty = true));
+			form.addEventListener("change", () => (dirty = true));
+		}
+		document.addEventListener("submit", () => (dirty = false), true);
+		window.addEventListener("beforeunload", (event) => {
+			if (dirty) {
+				event.preventDefault();
+			}
+		});
+	}
+
+	function setupSubmitState() {
+		document.addEventListener("submit", (event) => {
+			const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+			if (!submitter || !submitter.classList.contains("cms-button")) return;
+			// Se deshabilita después de enviar, para que su name/value sí viaje en el formulario.
+			setTimeout(() => {
+				submitter.disabled = true;
+				submitter.dataset.label = submitter.textContent ?? "";
+				submitter.textContent = "Guardando…";
+			}, 0);
+			// Si la persona vuelve con el botón Atrás, el botón queda usable de nuevo.
+			window.addEventListener("pageshow", () => {
+				submitter.disabled = false;
+				if (submitter.dataset.label) submitter.textContent = submitter.dataset.label;
+			}, { once: true });
+		});
+	}
+
+	setupCounters(document);
+	setupImagePreviews(document);
+	setupUnsavedWarning();
+	setupSubmitState();
+</script>

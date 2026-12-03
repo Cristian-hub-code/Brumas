@@ -1,130 +1,168 @@
 ---
 import { env } from "cloudflare:workers";
-import BaseLayout from "../../layouts/BaseLayout.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { productFormSuccess } from "../../lib/products/messages";
 import type { ProductRecord } from "../../lib/products/types";
 
 export const prerender = false;
 
+// Con estas unidades o menos, el producto se marca como "Pocas unidades".
+const LOW_STOCK = 5;
+
+const success = productFormSuccess(Astro.url);
+const filter = Astro.url.searchParams.get("ver");
 const result = await env.DB.prepare(
-	"SELECT * FROM products ORDER BY created_at DESC",
+	"SELECT * FROM products ORDER BY is_active DESC, created_at DESC",
 ).all<ProductRecord>();
-const products = result.results;
+const all = result.results;
+
+const counts = {
+	total: all.length,
+	active: all.filter((product) => product.is_active).length,
+	inactive: all.filter((product) => !product.is_active).length,
+	low: all.filter((product) => product.is_active && product.stock_quantity <= LOW_STOCK).length,
+};
+
+const products = all.filter((product) => {
+	if (filter === "activos") return product.is_active;
+	if (filter === "inactivos") return !product.is_active;
+	if (filter === "pocas") return product.is_active && product.stock_quantity <= LOW_STOCK;
+	return true;
+});
+
+const filters = [
+	{ key: null, label: "Todos", count: counts.total },
+	{ key: "activos", label: "Activos", count: counts.active },
+	{ key: "pocas", label: "Pocas o agotados", count: counts.low },
+	{ key: "inactivos", label: "Inactivos", count: counts.inactive },
+];
+
+const price = (value: number) => `$${value.toLocaleString("es-CO")}`;
 ---
 
-<BaseLayout title="Productos — Panel Bruma" description="Panel administrativo de productos">
-	<main class="admin-dashboard">
-		<header class="admin-dashboard__header">
+<AdminLayout title="Productos" current="products">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Tienda</p>
 			<h1>Productos</h1>
-			<div class="admin-dashboard__actions">
-				<a class="button" href="/admin/products/new">Nuevo producto</a>
-				<form method="post" action="/api/admin/logout">
-					<button type="submit" class="link-button">Cerrar sesión</button>
-				</form>
-			</div>
-		</header>
+			<p class="cms-lead">
+				Lo que se puede comprar. Un producto inactivo no se vende, pero no se borra.
+			</p>
+		</div>
+		<div class="cms-page-head__actions">
+			<a class="cms-button" href="/admin/products/new">+ Nuevo producto</a>
+		</div>
+	</header>
 
-		<table class="admin-table">
-			<thead>
-				<tr>
-					<th>Foto</th>
-					<th>Nombre (ES)</th>
-					<th>Precio</th>
-					<th>Stock</th>
-					<th>Estado</th>
-					<th>Acciones</th>
-				</tr>
-			</thead>
-			<tbody>
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	<div class="cms-stats">
+		<div class="cms-stat"><strong>{counts.active}</strong><span>activos</span></div>
+		<div class:list={["cms-stat", { "cms-stat--warn": counts.low > 0 }]}>
+			<strong>{counts.low}</strong><span>con pocas unidades o agotados (≤ {LOW_STOCK})</span>
+		</div>
+		<div class="cms-stat"><strong>{counts.inactive}</strong><span>inactivos</span></div>
+	</div>
+
+	<section class="cms-card">
+		<div class="cms-card__head">
+			<nav class="cms-tabs" aria-label="Filtrar productos">
+				{filters.map((item) => (
+					<a
+						href={item.key ? `/admin?ver=${item.key}` : "/admin"}
+						aria-current={filter === item.key || (!filter && !item.key) ? "page" : undefined}
+					>
+						{item.label} <span>{item.count}</span>
+					</a>
+				))}
+			</nav>
+			<label class="cms-search" hidden data-search>
+				<span class="cms-visually-hidden">Buscar producto</span>
+				<input type="search" placeholder="Buscar por nombre…" />
+			</label>
+		</div>
+
+		{products.length === 0 ? (
+			<div class="cms-empty">
+				<p>{all.length === 0 ? "Todavía no hay productos." : "No hay productos en este filtro."}</p>
+				{all.length === 0 && <a class="cms-button" href="/admin/products/new">Crear el primero</a>}
+			</div>
+		) : (
+			<ul class="cms-products">
 				{products.map((product) => (
-					<tr>
-						<td>
+					<li
+						class:list={["cms-product", { "cms-product--inactive": !product.is_active }]}
+						data-name={`${product.name_es} ${product.name_en} ${product.slug}`.toLowerCase()}
+					>
+						<span class="cms-product__photo">
 							{product.image_url ? (
-								<img src={product.image_url} alt={product.name_es} width="56" height="56" />
+								<img src={product.image_url} alt="" width="64" height="64" loading="lazy" />
 							) : (
-								<span class="admin-table__no-image">Sin foto</span>
+								<span aria-hidden="true">◈</span>
 							)}
-						</td>
-						<td>{product.name_es}</td>
-						<td>${product.price_cop.toLocaleString("es-CO")}</td>
-						<td>{product.stock_quantity}</td>
-						<td>{product.is_active ? "Activo" : "Inactivo"}</td>
-						<td class="admin-table__actions">
-							<a href={`/admin/products/${product.id}/edit`}>Editar</a>
-							<form method="post" action={`/api/admin/products/${product.id}`}>
-								<input
-									type="hidden"
-									name="_action"
-									value={product.is_active ? "deactivate" : "activate"}
-								/>
-								<button type="submit" class="link-button">
+						</span>
+						<div class="cms-product__info">
+							<a class="cms-product__name" href={`/admin/products/${product.id}/edit`}>
+								{product.name_es}
+							</a>
+							<span class="cms-section-row__meta">
+								{product.is_active ? (
+									<span class="cms-badge cms-badge--ok">Activo</span>
+								) : (
+									<span class="cms-badge cms-badge--off">Inactivo</span>
+								)}
+								{!!product.is_active && product.stock_quantity === 0 && (
+									<span class="cms-badge cms-badge--off">Agotado</span>
+								)}
+								{!!product.is_active && product.stock_quantity > 0 && product.stock_quantity <= LOW_STOCK && (
+									<span class="cms-badge cms-badge--accent">Pocas unidades</span>
+								)}
+								{!product.image_url && <span class="cms-badge">Sin foto</span>}
+							</span>
+						</div>
+						<div class="cms-product__numbers">
+							<strong>{price(product.price_cop)}</strong>
+							<span>{product.stock_quantity} {product.stock_quantity === 1 ? "unidad" : "unidades"}</span>
+						</div>
+						<div class="cms-section-row__actions">
+							<form method="post" action={`/api/admin/products/${product.id}`} class="cms-inline-form">
+								<input type="hidden" name="_action" value={product.is_active ? "deactivate" : "activate"} />
+								<button type="submit" class="cms-button cms-button--ghost cms-button--small">
 									{product.is_active ? "Desactivar" : "Activar"}
 								</button>
 							</form>
-						</td>
-					</tr>
+							<a class="cms-button cms-button--small" href={`/admin/products/${product.id}/edit`}>Editar</a>
+						</div>
+					</li>
 				))}
-			</tbody>
-		</table>
-	</main>
-</BaseLayout>
+			</ul>
+		)}
+		<p class="cms-help" hidden data-search-empty>Ningún producto coincide con la búsqueda.</p>
+	</section>
+</AdminLayout>
 
-<style>
-	.admin-dashboard {
-		max-width: var(--content-width);
-		margin: 0 auto;
-		padding: 2rem;
+<script>
+	// Búsqueda instantánea en la lista (solo con JS; sin JS quedan los filtros).
+	const box = document.querySelector<HTMLElement>("[data-search]");
+	const input = box?.querySelector("input");
+	const empty = document.querySelector<HTMLElement>("[data-search-empty]");
+	const items = Array.from(document.querySelectorAll<HTMLElement>(".cms-product"));
+	if (box && input && items.length > 0) {
+		box.hidden = false;
+		input.addEventListener("input", () => {
+			const query = input.value
+				.normalize("NFD")
+				.replace(/[̀-ͯ]/g, "")
+				.toLowerCase()
+				.trim();
+			let shown = 0;
+			for (const item of items) {
+				const name = (item.dataset.name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+				const match = name.includes(query);
+				item.hidden = !match;
+				if (match) shown++;
+			}
+			if (empty) empty.hidden = shown > 0;
+		});
 	}
-
-	.admin-dashboard__header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 1.5rem;
-		gap: 1rem;
-		flex-wrap: wrap;
-	}
-
-	.admin-dashboard__actions {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-	}
-
-	.admin-table {
-		width: 100%;
-		border-collapse: collapse;
-	}
-
-	.admin-table th,
-	.admin-table td {
-		padding: 0.6rem;
-		border-bottom: 1px solid var(--color-line);
-		text-align: left;
-	}
-
-	.admin-table img {
-		border-radius: 6px;
-		object-fit: cover;
-	}
-
-	.admin-table__no-image {
-		color: var(--color-muted);
-		font-size: 0.8rem;
-	}
-
-	.admin-table__actions {
-		display: flex;
-		gap: 0.75rem;
-		align-items: center;
-	}
-
-	.link-button {
-		background: none;
-		border: none;
-		color: var(--color-gold-light);
-		cursor: pointer;
-		padding: 0;
-		font: inherit;
-		text-decoration: underline;
-	}
-</style>
+</script>

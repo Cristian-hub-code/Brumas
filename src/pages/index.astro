@@ -1,68 +1,153 @@
 ---
+import { env } from "cloudflare:workers";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
+import HomeSection from "../components/HomeSection.astro";
+import { loadSections, loadSettings, sectionAnchor } from "../lib/home/queries";
+import { contactLinks } from "../lib/home/contact";
+import { readHexColor, themeStyle } from "../lib/home/theme";
+import { loadShopProducts } from "../lib/shop/queries";
+import ShopSection from "../components/shop/ShopSection.astro";
+import Cart from "../components/shop/Cart.astro";
+
+// Content comes from D1 and is edited in /admin/home, so render on every request.
+export const prerender = false;
+
+const [settings, sections, products] = await Promise.all([
+	loadSettings(env.DB),
+	loadSections(env.DB, { visibleOnly: true }),
+	loadShopProducts(env.DB),
+]);
+
+if (!settings) {
+	throw new Error(
+		"site_settings is empty: apply migrations/0005_home_content.sql (npm run db:migrate:local).",
+	);
+}
+
+const firstSectionHref = sections[0] ? `#${sectionAnchor(sections[0].id)}` : null;
+const navItems = sections
+	.filter((section) => section.nav_label)
+	.map((section) => ({ href: `#${sectionAnchor(section.id)}`, label: section.nav_label }));
+if (settings.shop_nav_label) {
+	navItems.push({ href: "#tienda", label: settings.shop_nav_label });
+}
+const shopMarker = String(sections.length + 1).padStart(2, "0");
+const headerCta =
+	firstSectionHref && settings.header_cta_label
+		? { href: firstSectionHref, label: settings.header_cta_label }
+		: null;
+const showSeal = settings.hero_seal_top || settings.hero_seal_mark || settings.hero_seal_bottom;
+const footerLinks = contactLinks(settings);
 ---
 
 <BaseLayout
-	title="Bruma — Café para disfrutar sin prisa"
-	description="Bruma: café y momentos para disfrutar sin prisa. Descubre una nueva forma de vivir tu ritual."
+	title={settings.seo_title}
+	description={settings.seo_description}
+	themeStyle={themeStyle(settings)}
+	themeColor={readHexColor(settings.theme_background) ?? undefined}
 >
-	<SiteHeader />
+	<SiteHeader
+		descriptor={settings.brand_descriptor}
+		navItems={navItems}
+		cta={headerCta}
+		showCart={products.length > 0}
+	/>
 	<main>
 		<section class="hero" id="inicio" aria-labelledby="hero-title">
 			<div class="hero__copy">
-				<p class="eyebrow">
-					<span class="eyebrow__line" aria-hidden="true"></span>
-					UN MOMENTO SOLO PARA TI
-				</p>
+				{settings.hero_eyebrow && (
+					<p class="eyebrow">
+						<span class="eyebrow__line" aria-hidden="true"></span>
+						{settings.hero_eyebrow}
+					</p>
+				)}
 				<h1 id="hero-title">
-					El café sabe<br />
-					<em>mejor cuando</em><br />
-					bajas el ritmo.
+					{settings.hero_title_start}
+					{settings.hero_title_emphasis && (
+						<>
+							<br />
+							<em>{settings.hero_title_emphasis}</em>
+						</>
+					)}
+					{settings.hero_title_end && (
+						<>
+							<br />
+							{settings.hero_title_end}
+						</>
+					)}
 				</h1>
-				<p class="hero__description">
-					Una invitación a disfrutar el café con calma y hacer de cada taza un
-					ritual propio.
-				</p>
-				<a class="button" href="#esencia">
-					Descubre la esencia <span aria-hidden="true">↘</span>
-				</a>
-				<p class="hero__note">CAFÉ · PAUSA · RITUAL</p>
+				{settings.hero_description && (
+					<p class="hero__description">{settings.hero_description}</p>
+				)}
+				{firstSectionHref && settings.hero_button_label && (
+					<a class="button" href={firstSectionHref}>
+						{settings.hero_button_label} <span aria-hidden="true">↘</span>
+					</a>
+				)}
+				{settings.hero_note && <p class="hero__note">{settings.hero_note}</p>}
 			</div>
 
-			<div class="hero__visual" aria-hidden="true">
-				<div class="hero__orbit hero__orbit--outer"></div>
-				<div class="hero__orbit hero__orbit--inner"></div>
-				<div class="coffee-bean"></div>
-				<div class="hero__seal">
-					<span>EL RITUAL</span>
-					<span class="hero__seal-mark">B</span>
-					<span>BRUMA</span>
-				</div>
-				<p class="hero__visual-caption">UNA PAUSA EN MEDIO DE TODO</p>
+			<div class="hero__visual">
+				<div class="hero__orbit hero__orbit--outer" aria-hidden="true"></div>
+				<div class="hero__orbit hero__orbit--inner" aria-hidden="true"></div>
+				{settings.hero_image_url ? (
+					<img
+						class="hero__photo"
+						src={settings.hero_image_url}
+						alt={settings.hero_image_alt}
+						fetchpriority="high"
+						decoding="async"
+					/>
+				) : (
+					<div class="coffee-bean" aria-hidden="true"></div>
+				)}
+				{showSeal && (
+					<div class="hero__seal" aria-hidden="true">
+						{settings.hero_seal_top && <span>{settings.hero_seal_top}</span>}
+						{settings.hero_seal_mark && (
+							<span class="hero__seal-mark">{settings.hero_seal_mark}</span>
+						)}
+						{settings.hero_seal_bottom && <span>{settings.hero_seal_bottom}</span>}
+					</div>
+				)}
+				{settings.hero_caption && (
+					<p class="hero__visual-caption" aria-hidden="true">{settings.hero_caption}</p>
+				)}
 			</div>
 		</section>
 
-		<section class="essence" id="esencia" aria-labelledby="essence-title">
-			<div class="essence__marker">
-				<span>01</span>
-				<span>LA ESENCIA BRUMA</span>
-			</div>
-			<div class="essence__content">
-				<h2 id="essence-title">
-					Un respiro para volver a <em>lo esencial.</em>
-				</h2>
-				<p>
-					Entre una tarea y la siguiente, siempre hay un instante que merece
-					ser tuyo. Bruma celebra ese momento, taza a taza.
-				</p>
-			</div>
-		</section>
+		{sections.map((section, index) => <HomeSection section={section} number={index + 1} />)}
+
+		<ShopSection
+			products={products}
+			marker={shopMarker}
+			eyebrow={settings.shop_eyebrow}
+			title={settings.shop_title}
+			titleEmphasis={settings.shop_title_emphasis}
+			description={settings.shop_description}
+			whatsapp={settings.contact_whatsapp}
+		/>
 	</main>
 
+	{products.length > 0 && <Cart products={products} whatsapp={settings.contact_whatsapp} />}
+
 	<footer class="site-footer">
-		<a class="site-footer__brand" href="#inicio">BRUMA</a>
-		<p>Café para disfrutar sin prisa.</p>
-		<span>© 2026 BRUMA</span>
+		<a class="site-footer__brand" href="#inicio">BRUMAS</a>
+		{settings.footer_tagline && <p>{settings.footer_tagline}</p>}
+		{footerLinks.length > 0 && (
+			<nav class="site-footer__social" aria-label="Redes y contacto">
+				{footerLinks.map((link) => (
+					<a
+						href={link.href}
+						target={link.href.startsWith("https://") ? "_blank" : undefined}
+						rel={link.href.startsWith("https://") ? "noopener noreferrer" : undefined}
+					>
+						{link.label}
+					</a>
+				))}
+			</nav>
+		)}
+		<span>© {new Date().getFullYear()} BRUMAS</span>
 	</footer>
 </BaseLayout>

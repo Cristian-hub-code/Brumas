@@ -1,0 +1,622 @@
+---
+// Carrito y formulario de pedido de la tienda, en un <dialog> lateral.
+// El carrito se guarda en localStorage solo con { id, qty }: el nombre, el precio
+// y el stock salen siempre de los productos que la página trae de la base.
+// El pedido se envía a /api/orders (JSON); ver su contrato en src/pages/api/orders.ts.
+import type { ShopProduct } from "../../lib/shop/queries";
+
+interface Props {
+	products: ShopProduct[];
+	// Solo dígitos con indicativo (site_settings.contact_whatsapp); "" si no hay.
+	whatsapp: string;
+}
+
+const { products, whatsapp } = Astro.props;
+
+const cartProducts = products.map((product) => ({
+	id: product.id,
+	name: product.name_es,
+	price: product.price_cop,
+	stock: product.stock_quantity,
+	image: product.image_url,
+}));
+
+const DEPARTMENTS = [
+	"Amazonas", "Antioquia", "Arauca", "Atlántico", "Bogotá D.C.", "Bolívar", "Boyacá",
+	"Caldas", "Caquetá", "Casanare", "Cauca", "Cesar", "Chocó", "Córdoba", "Cundinamarca",
+	"Guainía", "Guaviare", "Huila", "La Guajira", "Magdalena", "Meta", "Nariño",
+	"Norte de Santander", "Putumayo", "Quindío", "Risaralda", "San Andrés y Providencia",
+	"Santander", "Sucre", "Tolima", "Valle del Cauca", "Vaupés", "Vichada",
+];
+
+const PAYMENT_METHODS = [
+	{ value: "transfer", label: "Transferencia" },
+	{ value: "nequi", label: "Nequi" },
+	{ value: "daviplata", label: "Daviplata" },
+	{ value: "cash_on_delivery", label: "Contra entrega" },
+];
+---
+
+{/* "<" escapado: un nombre de producto con "</script>" no puede cerrar la etiqueta. */}
+<script
+	type="application/json"
+	id="shop-products"
+	set:html={JSON.stringify(cartProducts).replace(/</g, "\\u003c")}
+/>
+
+<dialog class="cart" aria-labelledby="cart-title" data-cart data-whatsapp={whatsapp}>
+	<div class="cart__panel">
+		<header class="cart__head">
+			<div>
+				<p class="cart__kicker" data-cart-step>Paso 1 de 2</p>
+				<h2 id="cart-title" data-cart-heading>Tu pedido</h2>
+			</div>
+			<button type="button" class="cart__close" data-cart-close aria-label="Cerrar">
+				<span aria-hidden="true">×</span>
+			</button>
+		</header>
+
+		<!-- Paso 1: productos -->
+		<div class="cart__view" data-cart-view="items">
+			<p class="cart__empty" data-cart-empty>
+				Tu pedido está vacío. Elige un café de la tienda para empezar.
+			</p>
+			<ul class="cart__items" data-cart-items></ul>
+
+			<footer class="cart__summary" data-cart-summary>
+				<p class="cart__total">
+					<span>Subtotal</span>
+					<strong data-cart-subtotal>$0</strong>
+				</p>
+				<p class="cart__hint">El envío se cotiza por WhatsApp según tu ciudad.</p>
+				<button type="button" class="button button--solid cart__cta" data-cart-next>
+					Continuar con mis datos <span aria-hidden="true">→</span>
+				</button>
+			</footer>
+		</div>
+
+		<!-- Paso 2: datos de entrega -->
+		<form class="cart__view cart__form" data-cart-view="checkout" hidden>
+			<label>
+				Nombre completo
+				<input type="text" name="customerName" maxlength="120" autocomplete="name" required />
+			</label>
+			<label>
+				Celular
+				<input
+					type="tel"
+					name="customerPhone"
+					maxlength="24"
+					autocomplete="tel"
+					inputmode="tel"
+					pattern="\+?[0-9\s()\-]{7,24}"
+					placeholder="300 123 4567"
+					required
+				/>
+				<span class="cart__help">Te escribimos a este número para confirmar el pedido.</span>
+			</label>
+			<div class="cart__row">
+				<label>
+					Departamento
+					<select name="department" autocomplete="address-level1" required>
+						<option value="">Elige…</option>
+						{DEPARTMENTS.map((department) => <option>{department}</option>)}
+					</select>
+				</label>
+				<label>
+					Ciudad o municipio
+					<input type="text" name="city" maxlength="100" autocomplete="address-level2" required />
+				</label>
+			</div>
+			<label>
+				Dirección de entrega
+				<input
+					type="text"
+					name="deliveryAddress"
+					maxlength="250"
+					autocomplete="street-address"
+					placeholder="Calle, número, barrio, apto"
+					required
+				/>
+			</label>
+			<label>
+				<span>Notas para la entrega <span class="cart__optional">(opcional)</span></span>
+				<textarea name="notes" rows="2" maxlength="500"></textarea>
+			</label>
+
+			<fieldset class="cart__payment">
+				<legend>¿Cómo prefieres pagar?</legend>
+				<div class="cart__options">
+					{PAYMENT_METHODS.map((method, index) => (
+						<label class="cart__option">
+							<input type="radio" name="paymentMethod" value={method.value} required={index === 0} />
+							<span>{method.label}</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<label class="cart__consent">
+				<input type="checkbox" name="privacyConsent" required />
+				<span>
+					Autorizo a Brumas a usar mis datos solo para gestionar y entregar este pedido.
+				</span>
+			</label>
+
+			<p class="cart__error" role="alert" data-cart-error hidden></p>
+
+			<footer class="cart__summary">
+				<p class="cart__total">
+					<span>Subtotal</span>
+					<strong data-cart-subtotal>$0</strong>
+				</p>
+				<div class="cart__actions">
+					<button type="button" class="button cart__back" data-cart-back>
+						<span aria-hidden="true">←</span> Volver
+					</button>
+					<button type="submit" class="button button--solid cart__cta" data-cart-submit>
+						Enviar pedido
+					</button>
+				</div>
+			</footer>
+		</form>
+
+		<!-- Paso 3: pedido recibido -->
+		<div class="cart__view cart__done" data-cart-view="done" hidden>
+			<div class="cart__done-mark" aria-hidden="true">✓</div>
+			<p class="cart__done-lead">
+				Pedido <strong data-done-number></strong>
+			</p>
+			<p data-done-message></p>
+			<p class="cart__done-note" data-done-backorder hidden></p>
+			<ul class="cart__done-items" data-done-items></ul>
+			<p class="cart__total">
+				<span>Subtotal</span>
+				<strong data-done-subtotal></strong>
+			</p>
+			<a class="button button--solid cart__cta" data-done-whatsapp target="_blank" rel="noopener noreferrer" hidden>
+				Confirmar por WhatsApp <span aria-hidden="true">↗</span>
+			</a>
+			<button type="button" class="button cart__back" data-cart-close>Seguir viendo la tienda</button>
+		</div>
+	</div>
+</dialog>
+
+<script>
+	interface CartProduct {
+		id: string;
+		name: string;
+		price: number;
+		stock: number;
+		image: string | null;
+	}
+
+	interface CartLine {
+		id: string;
+		qty: number;
+	}
+
+	interface OrderLine {
+		nameEs: string;
+		requestedQuantity: number;
+		backorderQuantity: number;
+		unitPriceCop: number;
+	}
+
+	interface OrderResponse {
+		orderId: string;
+		subtotalCop: number;
+		items: OrderLine[];
+	}
+
+	const STORAGE_KEY = "bruma-cart-v1";
+	// Igual que lib/checkout/validate.ts (MAX_QUANTITY_PER_ITEM y MAX_ITEMS).
+	const MAX_QTY = 99;
+	const MAX_LINES = 20;
+
+	const ERROR_MESSAGES: Record<string, string> = {
+		inventory_changed_retry:
+			"Mientras armabas tu pedido alguien se llevó las últimas unidades. Actualizamos las cantidades disponibles: revisa tu pedido y envíalo de nuevo.",
+		product_unavailable:
+			"Uno de los productos ya no está disponible. Lo quitamos de tu pedido: revísalo y envíalo de nuevo.",
+		invalid_checkout_data:
+			"Revisa tus datos: el celular debe tener entre 7 y 15 dígitos y los campos obligatorios no pueden quedar vacíos.",
+		request_too_large: "El pedido es demasiado grande. Reduce las cantidades o escríbenos por WhatsApp.",
+		order_value_too_large: "El pedido es demasiado grande. Reduce las cantidades o escríbenos por WhatsApp.",
+	};
+	const GENERIC_ERROR =
+		"No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo en un momento.";
+
+	const formatCop = (value: number) => `$${value.toLocaleString("es-CO")}`;
+
+	const dataElement = document.getElementById("shop-products");
+	const dialog = document.querySelector<HTMLDialogElement>("[data-cart]");
+
+	if (dataElement && dialog) {
+		initCart(dialog, dataElement);
+	}
+
+	// Recibe los elementos ya comprobados: así no son null dentro de las funciones.
+	function initCart(dialog: HTMLDialogElement, dataElement: HTMLElement) {
+		const products = new Map<string, CartProduct>(
+			(JSON.parse(dataElement.textContent || "[]") as CartProduct[]).map((product) => [
+				product.id,
+				product,
+			]),
+		);
+		const maxQty = (product: CartProduct) => Math.min(product.stock, MAX_QTY);
+
+		const $ = <T extends Element>(selector: string) => dialog.querySelector<T>(selector)!;
+		const views = {
+			items: $<HTMLElement>('[data-cart-view="items"]'),
+			checkout: $<HTMLFormElement>('[data-cart-view="checkout"]'),
+			done: $<HTMLElement>('[data-cart-view="done"]'),
+		};
+		const form = views.checkout;
+		const errorBox = $<HTMLElement>("[data-cart-error]");
+		const submitButton = $<HTMLButtonElement>("[data-cart-submit]");
+		const toggles = document.querySelectorAll<HTMLButtonElement>("[data-cart-open]");
+		const counts = document.querySelectorAll<HTMLElement>("[data-cart-count]");
+
+		// --- Estado -----------------------------------------------------------
+
+		function readCart(): CartLine[] {
+			try {
+				const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+				return Array.isArray(raw) ? raw : [];
+			} catch {
+				return [];
+			}
+		}
+
+		/** Quita productos que ya no están (o agotados) y ajusta cantidades al stock actual. */
+		function sanitize(lines: CartLine[]): CartLine[] {
+			const result: CartLine[] = [];
+			for (const line of lines) {
+				const product = line && typeof line.id === "string" ? products.get(line.id) : undefined;
+				if (!product || maxQty(product) < 1 || result.some((item) => item.id === line.id)) {
+					continue;
+				}
+				const qty = Math.max(1, Math.min(Math.floor(Number(line.qty)) || 1, maxQty(product)));
+				result.push({ id: line.id, qty });
+			}
+			return result.slice(0, MAX_LINES);
+		}
+
+		let cart = sanitize(readCart());
+
+		function save() {
+			try {
+				localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+			} catch {
+				// Modo privado o almacenamiento lleno: el carrito sigue en memoria.
+			}
+		}
+
+		const subtotal = () =>
+			cart.reduce((sum, line) => sum + (products.get(line.id)?.price ?? 0) * line.qty, 0);
+		const itemCount = () => cart.reduce((sum, line) => sum + line.qty, 0);
+
+		// --- Dibujo -----------------------------------------------------------
+
+		// appendChild en vez de append: los tipos de Cloudflare Workers redefinen Element.append.
+		function add(parent: Node, ...children: Node[]) {
+			for (const child of children) parent.appendChild(child);
+		}
+
+		function el<K extends keyof HTMLElementTagNameMap>(
+			tag: K,
+			className?: string,
+			text?: string,
+		): HTMLElementTagNameMap[K] {
+			const node = document.createElement(tag);
+			if (className) node.className = className;
+			if (text !== undefined) node.textContent = text;
+			return node;
+		}
+
+		function renderLine(line: CartLine, product: CartProduct): HTMLLIElement {
+			const item = el("li", "cart-line");
+
+			const media = el("div", "cart-line__media");
+			if (product.image) {
+				const img = el("img");
+				img.src = product.image;
+				img.alt = "";
+				img.loading = "lazy";
+				add(media, img);
+			} else {
+				add(media, el("span", "cart-line__mark", "B"));
+			}
+
+			const info = el("div", "cart-line__info");
+			add(info, 
+				el("p", "cart-line__name", product.name),
+				el("p", "cart-line__unit", `${formatCop(product.price)} c/u`),
+			);
+
+			const stepper = el("div", "stepper");
+			stepper.setAttribute("role", "group");
+			stepper.setAttribute("aria-label", `Cantidad de ${product.name}`);
+			const minus = el("button", "stepper__button", "−");
+			minus.type = "button";
+			minus.setAttribute("aria-label", "Quitar una unidad");
+			minus.disabled = line.qty <= 1;
+			minus.addEventListener("click", () => setQty(line.id, line.qty - 1));
+			const value = el("span", "stepper__value", String(line.qty));
+			value.setAttribute("aria-live", "polite");
+			const plus = el("button", "stepper__button", "+");
+			plus.type = "button";
+			plus.setAttribute("aria-label", "Agregar una unidad");
+			plus.disabled = line.qty >= maxQty(product);
+			plus.addEventListener("click", () => setQty(line.id, line.qty + 1));
+			add(stepper, minus, value, plus);
+
+			const remove = el("button", "cart-line__remove", "Quitar");
+			remove.type = "button";
+			remove.setAttribute("aria-label", `Quitar ${product.name} del pedido`);
+			remove.addEventListener("click", () => setQty(line.id, 0));
+
+			const controls = el("div", "cart-line__controls");
+			add(controls, stepper, remove);
+			add(info, controls);
+
+			if (line.qty >= maxQty(product) && product.stock <= MAX_QTY) {
+				add(info, el("p", "cart-line__limit", "No hay más unidades disponibles."));
+			}
+
+			add(item, media, info, el("p", "cart-line__total", formatCop(product.price * line.qty)));
+			return item;
+		}
+
+		function render() {
+			const list = $<HTMLUListElement>("[data-cart-items]");
+			list.replaceChildren(
+				...cart.flatMap((line) => {
+					const product = products.get(line.id);
+					return product ? [renderLine(line, product)] : [];
+				}),
+			);
+
+			const empty = cart.length === 0;
+			$<HTMLElement>("[data-cart-empty]").hidden = !empty;
+			$<HTMLElement>("[data-cart-summary]").hidden = empty;
+			dialog.querySelectorAll<HTMLElement>("[data-cart-subtotal]").forEach((node) => {
+				node.textContent = formatCop(subtotal());
+			});
+
+			const count = itemCount();
+			counts.forEach((node) => {
+				node.textContent = String(count);
+			});
+			toggles.forEach((button) => {
+				button.setAttribute(
+					"aria-label",
+					count === 0 ? "Abrir tu pedido (vacío)" : `Abrir tu pedido (${count} productos)`,
+				);
+				button.classList.toggle("cart-toggle--filled", count > 0);
+			});
+
+			if (empty && !views.checkout.hidden) {
+				showView("items");
+			}
+		}
+
+		function setQty(id: string, qty: number) {
+			const product = products.get(id);
+			if (!product) return;
+			if (qty <= 0) {
+				cart = cart.filter((line) => line.id !== id);
+			} else {
+				const clamped = Math.min(qty, maxQty(product));
+				const existing = cart.find((line) => line.id === id);
+				if (existing) {
+					existing.qty = clamped;
+				} else if (cart.length < MAX_LINES) {
+					cart.push({ id, qty: clamped });
+				}
+			}
+			save();
+			render();
+		}
+
+		// --- Vistas -----------------------------------------------------------
+
+		type View = keyof typeof views;
+		const STEP_TEXT: Record<View, [string, string]> = {
+			items: ["Paso 1 de 2", "Tu pedido"],
+			checkout: ["Paso 2 de 2", "Datos de entrega"],
+			done: ["Listo", "¡Gracias por tu pedido!"],
+		};
+
+		function showView(view: View) {
+			for (const [name, node] of Object.entries(views)) {
+				node.hidden = name !== view;
+			}
+			const [step, heading] = STEP_TEXT[view];
+			$<HTMLElement>("[data-cart-step]").textContent = step;
+			$<HTMLElement>("[data-cart-heading]").textContent = heading;
+			$<HTMLElement>(".cart__panel").scrollTop = 0;
+		}
+
+		function open(view: View = "items") {
+			showView(view);
+			if (!dialog.open) dialog.showModal();
+		}
+
+		function close() {
+			dialog.close();
+		}
+
+		// --- Pedido -----------------------------------------------------------
+
+		function showError(message: string) {
+			errorBox.textContent = message;
+			errorBox.hidden = false;
+			errorBox.scrollIntoView({ block: "nearest" });
+		}
+
+		function showDone(order: OrderResponse) {
+			const number = order.orderId.slice(0, 8).toUpperCase();
+			$<HTMLElement>("[data-done-number]").textContent = `#${number}`;
+			$<HTMLElement>("[data-done-subtotal]").textContent = formatCop(order.subtotalCop);
+			$<HTMLUListElement>("[data-done-items]").replaceChildren(
+				...order.items.map((line) =>
+					el("li", undefined, `${line.requestedQuantity} × ${line.nameEs}`),
+				),
+			);
+
+			// Si otro pedido se llevó unidades entre la carga y el envío, orders.ts deja
+			// el faltante como encargo (backorder_request) en vez de fallar.
+			const backorder = order.items.filter((line) => line.backorderQuantity > 0);
+			const backorderNote = $<HTMLElement>("[data-done-backorder]");
+			backorderNote.hidden = backorder.length === 0;
+			backorderNote.textContent = backorder.length
+				? `Algunas unidades se agotaron justo ahora y quedaron por encargo (${backorder
+						.map((line) => `${line.backorderQuantity} × ${line.nameEs}`)
+						.join(", ")}). Te confirmamos la fecha por WhatsApp.`
+				: "";
+
+			const phone = dialog.dataset.whatsapp ?? "";
+			const link = $<HTMLAnchorElement>("[data-done-whatsapp]");
+			if (phone) {
+				const lines = order.items.map((line) => `• ${line.requestedQuantity} × ${line.nameEs}`);
+				const text = [
+					`Hola Brumas, acabo de hacer el pedido #${number}:`,
+					...lines,
+					`Subtotal: ${formatCop(order.subtotalCop)}`,
+					"Quiero confirmarlo y saber el costo del envío.",
+				].join("\n");
+				link.href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+			}
+			link.hidden = !phone;
+			$<HTMLElement>("[data-done-message]").textContent = phone
+				? "Lo recibimos y separamos tus unidades por 24 horas. Para terminar, confírmalo con nosotros por WhatsApp: ahí acordamos el envío y el pago."
+				: "Lo recibimos y separamos tus unidades por 24 horas. Te escribiremos al celular que nos diste para acordar el envío y el pago.";
+
+			showView("done");
+		}
+
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			errorBox.hidden = true;
+			if (cart.length === 0) {
+				showView("items");
+				return;
+			}
+
+			const data = new FormData(form);
+			const text = (key: string) => String(data.get(key) ?? "").trim();
+			const payload = {
+				customerName: text("customerName"),
+				customerPhone: text("customerPhone"),
+				department: text("department"),
+				city: text("city"),
+				deliveryAddress: text("deliveryAddress"),
+				notes: text("notes") || null,
+				language: "es",
+				paymentMethod: text("paymentMethod") || null,
+				privacyConsent: data.get("privacyConsent") === "on",
+				items: cart.map((line) => ({ productId: line.id, quantity: line.qty })),
+			};
+
+			submitButton.disabled = true;
+			submitButton.textContent = "Enviando…";
+			try {
+				const response = await fetch("/api/orders", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(payload),
+				});
+				const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+
+				if (response.status === 201) {
+					cart = [];
+					save();
+					render();
+					form.reset();
+					showDone(body as unknown as OrderResponse);
+					return;
+				}
+
+				const code = typeof body.error === "string" ? body.error : "";
+				if (code === "product_unavailable" || code === "inventory_changed_retry") {
+					// El stock de la página quedó viejo: recarga los productos sin perder el formulario.
+					await refreshProducts();
+				}
+				showError(ERROR_MESSAGES[code] ?? GENERIC_ERROR);
+			} catch {
+				showError(GENERIC_ERROR);
+			} finally {
+				submitButton.disabled = false;
+				submitButton.textContent = "Enviar pedido";
+			}
+		});
+
+		/** Vuelve a leer los productos de la página (precio y stock de la base) y ajusta el carrito. */
+		async function refreshProducts() {
+			try {
+				const response = await fetch(location.pathname, { headers: { accept: "text/html" } });
+				const html = await response.text();
+				const fresh = new DOMParser()
+					.parseFromString(html, "text/html")
+					.getElementById("shop-products");
+				if (!fresh) return;
+				products.clear();
+				for (const product of JSON.parse(fresh.textContent || "[]") as CartProduct[]) {
+					products.set(product.id, product);
+				}
+				cart = sanitize(cart);
+				save();
+				render();
+			} catch {
+				// Sin conexión: se queda con lo que había.
+			}
+		}
+
+		// --- Eventos ----------------------------------------------------------
+
+		document.querySelectorAll<HTMLButtonElement>("[data-add-to-cart]").forEach((button) => {
+			button.hidden = false;
+			button.addEventListener("click", () => {
+				const id = button.dataset.addToCart!;
+				const product = products.get(id);
+				if (!product) return;
+				const current = cart.find((line) => line.id === id)?.qty ?? 0;
+				setQty(id, Math.min(current + 1, maxQty(product)));
+				open("items");
+			});
+		});
+		// Con JS, el carrito reemplaza al enlace "Pedir por WhatsApp" de cada tarjeta.
+		document.querySelectorAll<HTMLElement>("[data-no-js-order]").forEach((link) => link.remove());
+
+		toggles.forEach((button) => {
+			button.hidden = false;
+			button.addEventListener("click", () => open("items"));
+		});
+		dialog.querySelectorAll("[data-cart-close]").forEach((button) =>
+			button.addEventListener("click", close),
+		);
+		$("[data-cart-next]").addEventListener("click", () => {
+			showView("checkout");
+			form.querySelector<HTMLInputElement>("input")?.focus();
+		});
+		$("[data-cart-back]").addEventListener("click", () => showView("items"));
+
+		// Clic en el fondo oscuro (fuera del panel) cierra.
+		dialog.addEventListener("click", (event) => {
+			if (event.target === dialog) close();
+		});
+
+		// Otra pestaña cambió el carrito.
+		window.addEventListener("storage", (event) => {
+			if (event.key === STORAGE_KEY) {
+				cart = sanitize(readCart());
+				render();
+			}
+		});
+
+		save();
+		render();
+	}
+</script>

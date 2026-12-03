@@ -1,0 +1,130 @@
+---
+// Sección "Tienda" de la página de inicio: tarjetas de los productos activos.
+// Se ve completa sin JavaScript; el botón "Agregar" lo activa Cart.astro.
+import { formatCop, stockState, type ShopProduct } from "../../lib/shop/queries";
+
+interface Props {
+	products: ShopProduct[];
+	// Número de la sección ("07"), siguiendo a las de home_sections.
+	marker: string;
+	eyebrow: string;
+	title: string;
+	titleEmphasis: string;
+	description: string;
+	// Solo dígitos con indicativo (site_settings.contact_whatsapp); "" si no hay.
+	whatsapp: string;
+}
+
+const { products, marker, eyebrow, title, titleEmphasis, description, whatsapp } = Astro.props;
+const hasTitle = title !== "" || titleEmphasis !== "";
+
+// Sin JS el carrito no funciona: cada tarjeta ofrece pedir por WhatsApp (si hay número).
+function whatsappHref(productName: string): string | null {
+	if (!whatsapp) {
+		return null;
+	}
+	const text = `Hola Brumas, quiero pedir: ${productName}.`;
+	return `https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`;
+}
+---
+
+<section class="shop" id="tienda" aria-labelledby={hasTitle ? "tienda-title" : undefined} aria-label={hasTitle ? undefined : "Tienda"}>
+	<div class="section-marker">
+		<span>{marker}</span>
+		{eyebrow && <span>{eyebrow}</span>}
+	</div>
+
+	<div class="shop__intro">
+		{hasTitle && (
+			<h2 id="tienda-title">
+				{title} {titleEmphasis && <em>{titleEmphasis}</em>}
+			</h2>
+		)}
+		{description && <p>{description}</p>}
+	</div>
+
+	{products.length === 0 ? (
+		<p class="shop__empty">Estamos preparando la próxima cosecha. Muy pronto vas a poder pedir tu café aquí.</p>
+	) : (
+		<>
+		<p class="shop__count">
+			{products.length === 1 ? "1 producto disponible" : `${products.length} productos disponibles`}
+		</p>
+		<ul class="shop-grid">
+			{products.map((product) => {
+				const state = stockState(product.stock_quantity);
+				const fallbackHref = whatsappHref(product.name_es);
+				return (
+					<li class="product-card">
+						<div class="product-card__media">
+							{product.image_url ? (
+								<img
+									src={product.image_url}
+									alt={product.name_es}
+									loading="lazy"
+									decoding="async"
+								/>
+							) : (
+								<div class="product-card__placeholder" aria-hidden="true">
+									<span>B</span>
+								</div>
+							)}
+							{state === "sold_out" && <span class="product-card__badge">Agotado</span>}
+						</div>
+
+						<div class="product-card__body">
+							<h3>{product.name_es}</h3>
+							{product.description_es && (
+								<p class="product-card__description">{product.description_es}</p>
+							)}
+
+							<div class="product-card__meta">
+								<p class="product-card__price">{formatCop(product.price_cop)}</p>
+								{state === "low" && (
+									<p class="product-card__stock">
+										{product.stock_quantity === 1
+											? "Última unidad"
+											: `Últimas ${product.stock_quantity} unidades`}
+									</p>
+								)}
+							</div>
+
+							{state === "sold_out" ? (
+								<p class="product-card__sold-out">Sin unidades por ahora</p>
+							) : (
+								<>
+									<button
+										type="button"
+										class="button button--solid product-card__add"
+										data-add-to-cart={product.id}
+										hidden
+									>
+										Agregar al pedido <span aria-hidden="true">+</span>
+									</button>
+									{fallbackHref && (
+										<a
+											class="button product-card__add"
+											href={fallbackHref}
+											target="_blank"
+											rel="noopener noreferrer"
+											data-no-js-order
+										>
+											Pedir por WhatsApp <span aria-hidden="true">↗</span>
+										</a>
+									)}
+								</>
+							)}
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+		</>
+	)}
+
+	<ul class="shop__assurances" aria-label="Cómo funciona tu pedido">
+		<li>Confirmamos cada pedido contigo por WhatsApp</li>
+		<li>Pagas por transferencia, Nequi, Daviplata o contra entrega</li>
+		<li>El envío se cotiza según tu ciudad</li>
+	</ul>
+</section>

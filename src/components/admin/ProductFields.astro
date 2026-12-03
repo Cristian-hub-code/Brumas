@@ -1,0 +1,108 @@
+---
+// Campos del formulario de crear/editar producto. Los límites coinciden con
+// lib/products/validate.ts (slug 80, nombres 120, descripciones 500).
+import type { ProductRecord } from "../../lib/products/types";
+
+interface Props {
+	product: ProductRecord | null;
+}
+
+const { product } = Astro.props;
+---
+
+<fieldset>
+	<legend>Nombre y descripción</legend>
+	<label>
+		Nombre en español (obligatorio)
+		<input type="text" name="nameEs" maxlength="120" value={product?.name_es ?? ""} required data-slug-source />
+	</label>
+	<label>
+		Nombre en inglés (obligatorio)
+		<input type="text" name="nameEn" maxlength="120" value={product?.name_en ?? ""} required />
+	</label>
+	<label>
+		Descripción en español
+		<textarea name="descriptionEs" rows="4" maxlength="500">{product?.description_es ?? ""}</textarea>
+	</label>
+	<label>
+		Descripción en inglés
+		<textarea name="descriptionEn" rows="4" maxlength="500">{product?.description_en ?? ""}</textarea>
+	</label>
+</fieldset>
+
+<fieldset>
+	<legend>Precio e inventario</legend>
+	<div class="cms-grid-2">
+		<label>
+			Precio en pesos (COP)
+			<input type="number" name="priceCop" min="0" step="1" inputmode="numeric" value={product?.price_cop ?? ""} required />
+			<span class="cms-help">Sin puntos ni signos. Ejemplo: 38000</span>
+		</label>
+		<label>
+			Unidades disponibles
+			<input type="number" name="stockQuantity" min="0" step="1" inputmode="numeric" value={product?.stock_quantity ?? ""} required />
+			<span class="cms-help">Baja sola con cada pedido.</span>
+		</label>
+	</div>
+	<label class="cms-check">
+		<input type="checkbox" name="isActive" checked={product ? !!product.is_active : true} />
+		Activo: se puede comprar en la tienda
+	</label>
+</fieldset>
+
+<fieldset>
+	<legend>Foto</legend>
+	{product?.image_url && (
+		<div class="cms-current-photo">
+			<img class="cms-thumb" src={product.image_url} alt="" width="160" height="160" />
+			<span class="cms-help">Foto actual. Si subes otra, la reemplaza.</span>
+		</div>
+	)}
+	<label>
+		{product?.image_url ? "Reemplazar foto" : "Subir foto"} (PNG, JPG o WEBP, máx. 5MB)
+		<input type="file" name="image" accept="image/png,image/jpeg,image/webp" />
+		<span class="cms-help">Se muestra vertical (2:3), como las fotos de las bolsas. Deja el producto en el centro.</span>
+	</label>
+</fieldset>
+
+<fieldset>
+	<legend>Dirección en la web</legend>
+	<label>
+		Slug (obligatorio)
+		<input
+			type="text"
+			name="slug"
+			maxlength="80"
+			pattern="[a-z0-9]+(-[a-z0-9]+)*"
+			value={product?.slug ?? ""}
+			required
+			data-slug-target={product ? undefined : ""}
+		/>
+		<span class="cms-help">
+			Solo minúsculas, números y guiones, sin tildes. Ejemplo: cafe-de-origen-huila.
+			{product ? " Si lo cambias, los enlaces viejos a este producto dejan de servir." : " Se llena solo a partir del nombre; puedes cambiarlo."}
+		</span>
+	</label>
+</fieldset>
+
+{!product && (
+	<script>
+		// Sugiere el slug a partir del nombre mientras la persona no lo edite a mano.
+		const source = document.querySelector<HTMLInputElement>("[data-slug-source]");
+		const target = document.querySelector<HTMLInputElement>("[data-slug-target]");
+		if (source && target) {
+			let touched = target.value !== "";
+			target.addEventListener("input", () => (touched = true));
+			source.addEventListener("input", () => {
+				if (touched) return;
+				target.value = source.value
+					.normalize("NFD")
+					.replace(/[̀-ͯ]/g, "")
+					.toLowerCase()
+					.replace(/[^a-z0-9]+/g, "-")
+					.replace(/^-+|-+$/g, "")
+					.slice(0, 80);
+			});
+		}
+	</script>
+)}

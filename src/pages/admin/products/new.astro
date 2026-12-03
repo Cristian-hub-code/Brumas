@@ -1,105 +1,32 @@
 ---
-import BaseLayout from "../../../layouts/BaseLayout.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import ProductFields from "../../../components/admin/ProductFields.astro";
+import { productFormError } from "../../../lib/products/messages";
 
 export const prerender = false;
+
+const error = productFormError(Astro.url);
 ---
 
-<BaseLayout title="Nuevo producto — Panel Bruma" description="Crear un nuevo producto">
-	<main class="admin-form">
-		<h1>Nuevo producto</h1>
-		<form method="post" action="/api/admin/products" enctype="multipart/form-data">
-			<label>
-				Slug (identificador en URL, ej. cafe-especial)
-				<input type="text" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
-			</label>
-			<label>
-				Nombre (Español)
-				<input type="text" name="nameEs" required />
-			</label>
-			<label>
-				Nombre (Inglés)
-				<input type="text" name="nameEn" required />
-			</label>
-			<label>
-				Descripción (Español)
-				<textarea name="descriptionEs" rows="3"></textarea>
-			</label>
-			<label>
-				Descripción (Inglés)
-				<textarea name="descriptionEn" rows="3"></textarea>
-			</label>
-			<label>
-				Precio (COP)
-				<input type="number" name="priceCop" min="0" step="1" required />
-			</label>
-			<label>
-				Stock disponible
-				<input type="number" name="stockQuantity" min="0" step="1" required />
-			</label>
-			<label class="admin-form__checkbox">
-				<input type="checkbox" name="isActive" checked />
-				Producto activo (visible en la tienda)
-			</label>
-			<label>
-				Foto del producto (PNG, JPG o WEBP, máx. 5MB)
-				<input type="file" name="image" accept="image/png,image/jpeg,image/webp" />
-			</label>
-			<div class="admin-form__actions">
-				<button type="submit">Crear producto</button>
-				<a href="/admin">Cancelar</a>
-			</div>
-		</form>
-	</main>
-</BaseLayout>
+<AdminLayout title="Nuevo producto" current="products">
+	<a class="cms-back" href="/admin">← Productos</a>
+	<p class="cms-kicker">Tienda</p>
+	<h1>Nuevo producto</h1>
+	<p class="cms-lead">Llena los datos y guarda. Puedes cambiarlo todo después.</p>
 
-<style>
-	.admin-form {
-		max-width: 560px;
-		margin: 0 auto;
-		padding: 2rem;
-	}
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
 
-	.admin-form form {
-		display: grid;
-		gap: 1rem;
-	}
-
-	.admin-form label {
-		display: grid;
-		gap: 0.35rem;
-		font-size: 0.9rem;
-	}
-
-	.admin-form__checkbox {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.admin-form input,
-	.admin-form textarea {
-		padding: 0.6rem;
-		border-radius: 6px;
-		border: 1px solid var(--color-line);
-		background: var(--color-carbon-raised);
-		color: var(--color-cream);
-		font: inherit;
-	}
-
-	.admin-form__actions {
-		display: flex;
-		gap: 1rem;
-		align-items: center;
-	}
-
-	.admin-form button {
-		padding: 0.65rem 1.25rem;
-		border-radius: 6px;
-		border: none;
-		background: var(--color-gold);
-		color: var(--color-carbon);
-		font-weight: 600;
-		cursor: pointer;
-	}
-</style>
+	<form
+		method="post"
+		action="/api/admin/products"
+		enctype="multipart/form-data"
+		class="cms-form cms-form--narrow"
+		data-restore
+	>
+		<ProductFields product={null} />
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Crear producto</button>
+			<a href="/admin" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+</AdminLayout>

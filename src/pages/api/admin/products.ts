@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
-import { jsonResponse, readLimitedFormData } from "../../../lib/http";
+import { readLimitedFormData, redirectTo } from "../../../lib/http";
 import { parseProductForm } from "../../../lib/products/validate";
 
 export const prerender = false;
@@ -23,13 +23,13 @@ function extensionFor(mimeType: string): string {
 export const POST: APIRoute = async ({ request }) => {
 	const formData = await readLimitedFormData(request, MAX_REQUEST_BYTES);
 	if (formData === "too_large") {
-		return jsonResponse({ error: "request_too_large" }, 413);
+		return redirectTo("/admin/products/new?error=request_too_large");
 	}
 
 	const product = await parseProductForm(formData);
 
 	if (!product) {
-		return jsonResponse({ error: "invalid_product_data" }, 400);
+		return redirectTo("/admin/products/new?error=invalid_product_data");
 	}
 
 	const existing = await env.DB.prepare(
@@ -39,7 +39,7 @@ export const POST: APIRoute = async ({ request }) => {
 		.first();
 
 	if (existing) {
-		return jsonResponse({ error: "slug_already_exists" }, 409);
+		return redirectTo("/admin/products/new?error=slug_already_exists");
 	}
 
 	let imageUrl: string | null = null;
@@ -74,8 +74,5 @@ export const POST: APIRoute = async ({ request }) => {
 		)
 		.run();
 
-	return new Response(null, {
-		status: 303,
-		headers: { Location: "/admin" },
-	});
+	return redirectTo("/admin?success=product_created");
 };

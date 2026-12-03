@@ -28,3 +28,6 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Fotos de productos para subir desde /admin (no se publican ni van al repo)
+fotos-para-panel/

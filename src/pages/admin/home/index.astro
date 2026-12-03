@@ -1,0 +1,215 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { homeFormError, homeFormSuccess } from "../../../lib/home/messages";
+import { loadSections, sectionAnchor } from "../../../lib/home/queries";
+import { SECTION_KINDS, SECTION_KIND_INFO, SECTION_KIND_LABELS } from "../../../lib/home/types";
+
+export const prerender = false;
+
+const error = homeFormError(Astro.url);
+const success = homeFormSuccess(Astro.url);
+const sections = await loadSections(env.DB, { visibleOnly: false });
+const visibleCount = sections.filter((section) => section.is_visible).length;
+
+function sectionTitle(title: string, emphasis: string, eyebrow: string): string {
+	const full = [title, emphasis].filter(Boolean).join(" ");
+	return full || eyebrow || "(sin título)";
+}
+
+function sectionThumb(section: (typeof sections)[number]): string | null {
+	return section.image_url ?? section.images[0]?.image_url ?? null;
+}
+---
+
+<AdminLayout title="Página de inicio" current="home">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Página de inicio</p>
+			<h1>Tu página</h1>
+			<p class="cms-lead">
+				Cambia textos, fotos, colores y el orden de las secciones. Todo se publica apenas lo
+				guardas, y a la derecha ves cómo queda.
+			</p>
+		</div>
+		<div class="cms-page-head__actions">
+			<a class="cms-button cms-button--ghost" href="/" target="_blank" rel="noopener">Abrir sitio ↗</a>
+			<a class="cms-button" href="#agregar">+ Agregar sección</a>
+		</div>
+	</header>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	<div class="cms-shortcuts">
+		<a class="cms-shortcut" href="/admin/home/hero">
+			<strong><span aria-hidden="true">✦</span>Portada y textos</strong>
+			<small>Título grande, frase, botón, foto, sello, encabezado, pie y Google.</small>
+		</a>
+		<a class="cms-shortcut" href="/admin/home/apariencia">
+			<strong><span aria-hidden="true">◐</span>Apariencia</strong>
+			<small>Colores y letras de todo el sitio, con combinaciones listas.</small>
+		</a>
+		<a class="cms-shortcut" href="/admin/home/contacto">
+			<strong><span aria-hidden="true">✉</span>Contacto y redes</strong>
+			<small>Instagram, Facebook, TikTok, WhatsApp y correo en el pie.</small>
+		</a>
+	</div>
+
+	<div class="cms-dashboard">
+		<div>
+			<section class="cms-card">
+				<div class="cms-card__head">
+					<div>
+						<h2>Secciones</h2>
+						<p class="cms-lead">
+							{sections.length} en total · {visibleCount} visibles. Se muestran debajo de la portada
+							en este orden.
+						</p>
+					</div>
+				</div>
+
+				{sections.length === 0 ? (
+					<p class="cms-help">Todavía no hay secciones. Agrega la primera abajo.</p>
+				) : (
+					<ol class="cms-sections">
+						{sections.map((section, index) => {
+							const thumb = sectionThumb(section);
+							const action = `/api/admin/home/sections/${section.id}`;
+							return (
+								<li class:list={["cms-section-row", { "cms-section-row--hidden": !section.is_visible }]}>
+									<div class="cms-section-row__move">
+										<form method="post" action={action} class="cms-inline-form">
+											<input type="hidden" name="_action" value="move_up" />
+											<button
+												type="submit"
+												class="cms-icon-button"
+												disabled={index === 0}
+												aria-label="Subir sección"
+												title="Subir"
+											>
+												▲
+											</button>
+										</form>
+										<form method="post" action={action} class="cms-inline-form">
+											<input type="hidden" name="_action" value="move_down" />
+											<button
+												type="submit"
+												class="cms-icon-button"
+												disabled={index === sections.length - 1}
+												aria-label="Bajar sección"
+												title="Bajar"
+											>
+												▼
+											</button>
+										</form>
+									</div>
+									<span class="cms-section-row__thumb" aria-hidden="true">
+										{thumb ? <img src={thumb} alt="" loading="lazy" /> : SECTION_KIND_INFO[section.kind].icon}
+									</span>
+									<div class="cms-section-row__title">
+										<strong>
+											{String(index + 1).padStart(2, "0")} ·{" "}
+											{sectionTitle(section.title, section.title_emphasis, section.eyebrow)}
+										</strong>
+										<span class="cms-section-row__meta">
+											<span class="cms-badge">{SECTION_KIND_LABELS[section.kind]}</span>
+											{section.kind === "gallery" && (
+												<span class="cms-badge">{section.images.length} fotos</span>
+											)}
+											{section.nav_label && (
+												<span class="cms-badge cms-badge--accent">Menú: {section.nav_label}</span>
+											)}
+											{!section.is_visible && <span class="cms-badge cms-badge--off">Oculta</span>}
+										</span>
+									</div>
+									<div class="cms-section-row__actions">
+										{section.is_visible ? (
+											<a
+												class="cms-button cms-button--ghost cms-button--small"
+												href={`/#${sectionAnchor(section.id)}`}
+												target="cms-live"
+												title="Mostrarla en la vista previa"
+											>
+												Ver
+											</a>
+										) : null}
+										<form method="post" action={action} class="cms-inline-form">
+											<input type="hidden" name="_action" value={section.is_visible ? "hide" : "show"} />
+											<button type="submit" class="cms-button cms-button--ghost cms-button--small">
+												{section.is_visible ? "Ocultar" : "Mostrar"}
+											</button>
+										</form>
+										<form method="post" action={action} class="cms-inline-form">
+											<input type="hidden" name="_action" value="duplicate" />
+											<button type="submit" class="cms-button cms-button--ghost cms-button--small">
+												Duplicar
+											</button>
+										</form>
+										<a class="cms-button cms-button--small" href={`/admin/home/sections/${section.id}/edit`}>
+											Editar
+										</a>
+									</div>
+								</li>
+							);
+						})}
+					</ol>
+				)}
+			</section>
+
+			<section class="cms-card" id="agregar">
+				<h2>Agregar una sección</h2>
+				<p class="cms-lead">Elige el tipo. Se agrega al final y luego puedes moverla.</p>
+				<form method="get" action="/admin/home/sections/new" class="cms-kinds">
+					{SECTION_KINDS.map((kind) => (
+						<button type="submit" name="kind" value={kind} class="cms-kind">
+							<span class="cms-kind__icon" aria-hidden="true">{SECTION_KIND_INFO[kind].icon}</span>
+							<strong>{SECTION_KIND_LABELS[kind]}</strong>
+							<small>{SECTION_KIND_INFO[kind].description}</small>
+						</button>
+					))}
+				</form>
+			</section>
+		</div>
+
+		<aside class="cms-live" data-live aria-label="Vista previa del sitio">
+			<div class="cms-live__bar">
+				<span><span class="cms-live__dot" aria-hidden="true"></span>Vista previa en vivo</span>
+				<div class="cms-live__tools">
+					<button type="button" class="cms-icon-button" data-live-mode="desktop" title="Computador" aria-label="Ver como computador" hidden>▭</button>
+					<button type="button" class="cms-icon-button" data-live-mode="mobile" title="Celular" aria-label="Ver como celular" hidden>▯</button>
+					<button type="button" class="cms-icon-button" data-live-reload title="Recargar" aria-label="Recargar vista previa" hidden>↻</button>
+				</div>
+			</div>
+			<div class="cms-live__viewport">
+				<iframe name="cms-live" src="/" title="Vista previa de la página de inicio" loading="lazy"></iframe>
+			</div>
+		</aside>
+	</div>
+</AdminLayout>
+
+<script>
+	// Botones de la vista previa: computador / celular y recargar. Sin JS, la vista
+	// previa igual se muestra y los botones "Ver" la llevan a cada sección.
+	const live = document.querySelector<HTMLElement>("[data-live]");
+	const frame = live?.querySelector("iframe");
+	if (live && frame) {
+		for (const button of live.querySelectorAll<HTMLButtonElement>("[data-live-mode], [data-live-reload]")) {
+			button.hidden = false;
+		}
+		const setMode = (mode: string) => {
+			live.classList.toggle("cms-live--mobile", mode === "mobile");
+			for (const button of live.querySelectorAll<HTMLButtonElement>("[data-live-mode]")) {
+				button.setAttribute("aria-pressed", String(button.dataset.liveMode === mode));
+			}
+			localStorage.setItem("bruma-live-mode", mode);
+		};
+		setMode(localStorage.getItem("bruma-live-mode") ?? "desktop");
+		live.addEventListener("click", (event) => {
+			const target = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+			if (!target) return;
+			if (target.dataset.liveMode) setMode(target.dataset.liveMode);
+			if (target.hasAttribute("data-live-reload")) frame.contentWindow?.location.reload();
+		});
+	}
+</script>

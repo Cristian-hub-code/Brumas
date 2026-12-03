@@ -1,0 +1,125 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../../../layouts/AdminLayout.astro";
+import SectionFields from "../../../../../components/admin/SectionFields.astro";
+import { homeFormError, homeFormSuccess } from "../../../../../lib/home/messages";
+import { loadSection } from "../../../../../lib/home/queries";
+import { SECTION_KIND_LABELS } from "../../../../../lib/home/types";
+import { MAX_GALLERY_UPLOAD } from "../../../../../lib/home/validate";
+
+export const prerender = false;
+
+const { id } = Astro.params;
+const section = id ? await loadSection(env.DB, id) : null;
+
+if (!section) {
+	return Astro.redirect("/admin/home?error=section_not_found");
+}
+
+const error = homeFormError(Astro.url);
+const success = homeFormSuccess(Astro.url);
+const action = `/api/admin/home/sections/${section.id}`;
+---
+
+<AdminLayout title="Editar sección" current="home">
+	<a class="cms-back" href="/admin/home">← Tu página</a>
+	<p class="cms-kicker">Editar sección · {SECTION_KIND_LABELS[section.kind]}</p>
+	<h1>{[section.title, section.title_emphasis].filter(Boolean).join(" ") || section.eyebrow || SECTION_KIND_LABELS[section.kind]}</h1>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	{section.kind === "gallery" && (
+		<section class="cms-card">
+			<h2>Fotos de la galería ({section.images.length})</h2>
+
+			{section.images.length > 0 ? (
+				<ul class="cms-gallery">
+					{section.images.map((image, index) => (
+						<li>
+							<img class="cms-thumb" src={image.image_url} alt="" width="220" height="150" />
+							<div class="cms-gallery__controls">
+								<form method="post" action={`/api/admin/home/images/${image.id}`} class="cms-form">
+									<input type="hidden" name="_action" value="update" />
+									<label>
+										Pie de foto (también la describe para quien no ve la imagen)
+										<input type="text" name="caption" maxlength="200" value={image.caption} />
+									</label>
+									<div class="cms-gallery__buttons">
+										<button type="submit" class="cms-link-button">Guardar pie de foto</button>
+									</div>
+								</form>
+								<div class="cms-gallery__buttons">
+									<form method="post" action={`/api/admin/home/images/${image.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="move_up" />
+										<button type="submit" class="cms-link-button" disabled={index === 0}>
+											← Antes
+										</button>
+									</form>
+									<form method="post" action={`/api/admin/home/images/${image.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="move_down" />
+										<button
+											type="submit"
+											class="cms-link-button"
+											disabled={index === section.images.length - 1}
+										>
+											Después →
+										</button>
+									</form>
+									<form method="post" action={`/api/admin/home/images/${image.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="delete" />
+										<button type="submit" class="cms-link-button">Quitar foto</button>
+									</form>
+								</div>
+							</div>
+						</li>
+					))}
+				</ul>
+			) : (
+				<p class="cms-help">La galería no tiene fotos todavía; no se mostrará en el sitio hasta que agregues alguna.</p>
+			)}
+
+			<form
+				method="post"
+				action={`${action}/images`}
+				enctype="multipart/form-data"
+				class="cms-form"
+			>
+				<label>
+					Agregar fotos (hasta {MAX_GALLERY_UPLOAD} a la vez; PNG, JPG o WEBP, máx. 5MB cada una)
+					<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple required />
+				</label>
+				<div class="cms-actions">
+					<button type="submit" class="cms-button">Subir fotos</button>
+				</div>
+			</form>
+		</section>
+	)}
+
+	<form method="post" action={action} enctype="multipart/form-data" class="cms-form" data-restore>
+		<input type="hidden" name="_action" value="update" />
+		<SectionFields kind={section.kind} section={section} />
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Guardar cambios</button>
+			<a href="/admin/home" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+
+	<section class="cms-card cms-card--danger" style="margin-top: 2.5rem">
+		<h2>Eliminar sección</h2>
+		<p class="cms-lead">
+			Se borra la sección con sus textos y fotos. No se puede deshacer. Si solo quieres dejar de
+			mostrarla, desmarca “Visible en el sitio”.
+		</p>
+		<form method="post" action={action} class="cms-form">
+			<input type="hidden" name="_action" value="delete" />
+			<label class="cms-check">
+				<input type="checkbox" name="confirm" required />
+				Sí, quiero eliminar esta sección
+			</label>
+			<div class="cms-actions">
+				<button type="submit" class="cms-button cms-button--danger">Eliminar sección</button>
+			</div>
+		</form>
+	</section>
+</AdminLayout>

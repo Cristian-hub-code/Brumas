@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
-import { jsonResponse, readLimitedFormData } from "../../../../lib/http";
+import { readLimitedFormData, redirectTo } from "../../../../lib/http";
 import { parseProductForm } from "../../../../lib/products/validate";
 
 export const prerender = false;
@@ -28,12 +28,14 @@ function objectKeyFromPublicUrl(imageUrl: string): string | null {
 export const POST: APIRoute = async ({ request, params }) => {
 	const id = params.id;
 	if (!id) {
-		return jsonResponse({ error: "missing_product_id" }, 400);
+		return redirectTo("/admin");
 	}
+
+	const editPath = `/admin/products/${encodeURIComponent(id)}/edit`;
 
 	const formData = await readLimitedFormData(request, MAX_REQUEST_BYTES);
 	if (formData === "too_large") {
-		return jsonResponse({ error: "request_too_large" }, 413);
+		return redirectTo(`${editPath}?error=request_too_large`);
 	}
 
 	const action = formData.get("_action");
@@ -45,12 +47,12 @@ export const POST: APIRoute = async ({ request, params }) => {
 			.bind(action === "activate" ? 1 : 0, id)
 			.run();
 
-		return new Response(null, { status: 303, headers: { Location: "/admin" } });
+		return redirectTo(`/admin?success=${action === "activate" ? "product_activated" : "product_deactivated"}`);
 	}
 
 	const product = await parseProductForm(formData);
 	if (!product) {
-		return jsonResponse({ error: "invalid_product_data" }, 400);
+		return redirectTo(`${editPath}?error=invalid_product_data`);
 	}
 
 	const existingWithSlug = await env.DB.prepare(
@@ -60,7 +62,7 @@ export const POST: APIRoute = async ({ request, params }) => {
 		.first();
 
 	if (existingWithSlug) {
-		return jsonResponse({ error: "slug_already_exists" }, 409);
+		return redirectTo(`${editPath}?error=slug_already_exists`);
 	}
 
 	let imageUrl: string | null | undefined;
@@ -131,5 +133,5 @@ export const POST: APIRoute = async ({ request, params }) => {
 			.run();
 	}
 
-	return new Response(null, { status: 303, headers: { Location: "/admin" } });
+	return redirectTo("/admin?success=product_saved");
 };

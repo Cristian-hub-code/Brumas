@@ -1,14 +1,44 @@
+---
+interface NavItem {
+	href: string;
+	label: string;
+}
+
+interface Props {
+	descriptor: string;
+	navItems: NavItem[];
+	cta: NavItem | null;
+	// Muestra el botón del carrito (lo activa el script de components/shop/Cart.astro).
+	showCart?: boolean;
+}
+
+const { descriptor, navItems, cta, showCart = false } = Astro.props;
+---
+
 <header class="site-header">
-	<a class="brand" href="#inicio" aria-label="Bruma, inicio">
-		<span class="brand__name">BRUMA</span>
-		<span class="brand__descriptor">CAFÉ · COLOMBIA</span>
+	<a class="brand" href="#inicio" aria-label="Brumas, inicio">
+		<span class="brand__name">BRUMAS</span>
+		{descriptor && <span class="brand__descriptor">{descriptor}</span>}
 	</a>
 
-	<nav class="site-nav" aria-label="Navegación principal">
-		<a href="#esencia">Nuestra esencia</a>
-	</nav>
+	{navItems.length > 0 && (
+		<nav class="site-nav" aria-label="Navegación principal">
+			{navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+		</nav>
+	)}
 
-	<a class="site-header__cta" href="#esencia">
-		Descubre Bruma <span aria-hidden="true">↗</span>
-	</a>
+	<div class="site-header__actions">
+		{cta && (
+			<a class="site-header__cta" href={cta.href}>
+				{cta.label} <span aria-hidden="true">↗</span>
+			</a>
+		)}
+		{/* Oculto hasta que arranca el script del carrito: sin JS no sirve. */}
+		{showCart && (
+			<button type="button" class="cart-toggle" data-cart-open hidden>
+				<span>Tu pedido</span>
+				<span class="cart-toggle__count" data-cart-count aria-live="polite">0</span>
+			</button>
+		)}
+	</div>
 </header>

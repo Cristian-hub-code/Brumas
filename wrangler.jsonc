@@ -27,8 +27,8 @@
 		}
 	],
 	"vars": {
-		// Public base URL for the bruma-media R2 bucket (custom domain or r2.dev URL).
-		// Replace with the real public URL before deployment.
-		"MEDIA_PUBLIC_URL": "https://media.example.com"
+		// Base URL stored in products.image_url. "/media" is served by src/pages/media/[...key].ts
+		// straight from the MEDIA bucket, so the bucket itself never has to be public.
+		"MEDIA_PUBLIC_URL": "/media"
 	}
 }

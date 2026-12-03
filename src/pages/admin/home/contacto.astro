@@ -1,0 +1,100 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { homeFormError, homeFormSuccess } from "../../../lib/home/messages";
+import { loadSettings } from "../../../lib/home/queries";
+
+export const prerender = false;
+
+const error = homeFormError(Astro.url);
+const success = homeFormSuccess(Astro.url);
+const settings = await loadSettings(env.DB);
+---
+
+<AdminLayout title="Contacto y redes" current="contact">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Página de inicio</p>
+			<h1>Contacto y redes</h1>
+			<p class="cms-lead">
+				Aparecen como enlaces en el pie de la página. Deja vacío lo que no uses y no se mostrará.
+			</p>
+		</div>
+	</header>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	<form method="post" action="/api/admin/home/contact" class="cms-form" data-restore>
+		<fieldset>
+			<legend>Redes sociales</legend>
+			<label>
+				Instagram
+				<input
+					type="text"
+					name="contact_instagram"
+					maxlength="200"
+					inputmode="url"
+					placeholder="https://instagram.com/tu-marca"
+					value={settings?.contact_instagram ?? ""}
+				/>
+			</label>
+			<label>
+				Facebook
+				<input
+					type="text"
+					name="contact_facebook"
+					maxlength="200"
+					inputmode="url"
+					placeholder="https://facebook.com/tu-marca"
+					value={settings?.contact_facebook ?? ""}
+				/>
+			</label>
+			<label>
+				TikTok
+				<input
+					type="text"
+					name="contact_tiktok"
+					maxlength="200"
+					inputmode="url"
+					placeholder="https://tiktok.com/@tu-marca"
+					value={settings?.contact_tiktok ?? ""}
+				/>
+			</label>
+			<p class="cms-help">Copia el enlace de tu perfil desde el navegador.</p>
+		</fieldset>
+
+		<fieldset>
+			<legend>Contacto directo</legend>
+			<label>
+				WhatsApp
+				<input
+					type="tel"
+					name="contact_whatsapp"
+					maxlength="20"
+					inputmode="numeric"
+					placeholder="573001234567"
+					value={settings?.contact_whatsapp ?? ""}
+				/>
+				<span class="cms-help">
+					Con el indicativo del país y sin espacios. Colombia es 57: 57 + tu número de celular.
+				</span>
+			</label>
+			<label>
+				Correo
+				<input
+					type="email"
+					name="contact_email"
+					maxlength="120"
+					placeholder="hola@tu-marca.com"
+					value={settings?.contact_email ?? ""}
+				/>
+			</label>
+		</fieldset>
+
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Guardar contacto</button>
+			<a href="/admin/home" class="cms-button cms-button--ghost">Cancelar</a>
+		</div>
+	</form>
+</AdminLayout>
