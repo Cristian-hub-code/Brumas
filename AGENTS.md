@@ -112,7 +112,7 @@ midiendo el cuerpo ya leído (doble control).
 
 Panel con usuario y contraseña en `/admin` para que la persona encargada agregue y edite
 productos y suba fotos. Cada acción es un `<form>` HTML normal con POST; funciona sin
-JavaScript (el único script es `FormRestore`, que solo mejora la experiencia).
+JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experiencia).
 
 - **Rutas**: `/admin/login`, `/admin` (lista), `/admin/products/new`,
   `/admin/products/[id]/edit`. API: `/api/admin/login`, `/api/admin/logout`,
@@ -129,7 +129,7 @@ JavaScript (el único script es `FormRestore`, que solo mejora la experiencia).
   `products.image_url` es `MEDIA_PUBLIC_URL` (`/media` en `wrangler.jsonc`) más la llave, y
   `src/pages/media/[...key].ts` entrega el archivo desde R2. Así las fotos se ven también en
   local y el bucket nunca tiene que ser público. Esa ruta solo entrega llaves con la forma
-  `products/<uuid>.(png|jpg|webp)`.
+  `(products|home)/<uuid>.(png|jpg|webp)`.
 - **Validación de fotos**: `lib/products/validate.ts` revisa el tipo MIME declarado *y* los
   primeros bytes del archivo (firma PNG/JPEG/WEBP). Un archivo que no es imagen se rechaza
   aunque diga serlo. No quites la revisión de firma.
