@@ -97,8 +97,28 @@
 		});
 	}
 
+	// Menús "⋮" (<details class="cms-menu">): sin JS se abren y cierran con el botón; esto
+	// suma cerrar con Escape (devolviendo el foco al botón) y con un clic fuera del menú.
+	function setupMenus() {
+		const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details.cms-menu[open]");
+		document.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape") return;
+			openMenus().forEach((menu) => {
+				menu.open = false;
+				menu.querySelector<HTMLElement>("summary")?.focus();
+			});
+		});
+		document.addEventListener("click", (event) => {
+			const target = event.target as Node;
+			openMenus().forEach((menu) => {
+				if (!menu.contains(target)) menu.open = false;
+			});
+		});
+	}
+
 	setupCounters(document);
 	setupImagePreviews(document);
 	setupUnsavedWarning();
 	setupSubmitState();
+	setupMenus();
 </script>

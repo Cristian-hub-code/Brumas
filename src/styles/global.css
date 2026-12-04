@@ -887,11 +887,10 @@ button:focus-visible {
 	text-transform: uppercase;
 }
 
-/* Overlay sobre la foto con el botón de pedir: solo en dispositivos con hover
-   real (mouse). En touch no hay :hover de verdad, así que por defecto el
-   overlay no se dibuja (si no, el enlace de WhatsApp de respaldo, que no lleva
-   `hidden`, se vería duplicado y sin estilo encima de la foto). Ahí se queda
-   el botón de siempre debajo de la tarjeta (ver product-card__body más abajo). */
+/* Degradado decorativo sobre la foto al pasar el mouse (solo con hover real). No tiene
+   botones: "Agregar al pedido" vive siempre en product-card__body, en todo dispositivo,
+   para que el control principal no dependa de descubrir el hover y haya uno solo por
+   tarjeta (para Tab y lectores de pantalla). */
 .product-card__overlay {
 	display: none;
 }
@@ -900,9 +899,8 @@ button:focus-visible {
 	.product-card__overlay {
 		position: absolute;
 		inset: 0;
-		display: flex;
-		align-items: flex-end;
-		padding: 20px;
+		display: block;
+		pointer-events: none;
 		background: linear-gradient(
 			to top,
 			color-mix(in srgb, var(--color-carbon) 94%, transparent) 0%,
@@ -916,22 +914,6 @@ button:focus-visible {
 	.product-card:hover .product-card__overlay,
 	.product-card:focus-within .product-card__overlay {
 		opacity: 1;
-	}
-
-	.product-card__overlay .product-card__add {
-		width: 100%;
-		transform: translateY(14px);
-		transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
-	}
-
-	.product-card:hover .product-card__overlay .product-card__add,
-	.product-card:focus-within .product-card__overlay .product-card__add {
-		transform: translateY(0);
-	}
-
-	/* El botón de abajo de la tarjeta queda solo para touch/mobile. */
-	.product-card__body .product-card__add {
-		display: none;
 	}
 }
 

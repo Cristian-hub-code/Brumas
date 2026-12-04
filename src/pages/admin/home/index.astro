@@ -134,7 +134,8 @@ function sectionThumb(section: (typeof sections)[number]): string | null {
 												Ver
 											</a>
 										) : null}
-										<details class="cms-menu">
+										{/* name: el navegador deja abierto un solo menú a la vez, sin JS. */}
+										<details class="cms-menu" name="cms-section-menu">
 											<summary class="cms-icon-button" aria-label="Más acciones" title="Más acciones">⋮</summary>
 											<div class="cms-menu__panel">
 												<form method="post" action={action} class="cms-inline-form">

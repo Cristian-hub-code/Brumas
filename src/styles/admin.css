@@ -698,11 +698,15 @@
 	display: none;
 }
 
+/* Las acciones de la fila bajan a su propia línea y quedan a la izquierda, así que el
+   panel se abre hacia la derecha desde el "⋮" (con right: 0 se salía de la pantalla en
+   celular). max-width evita que pase el borde derecho en pantallas muy angostas. */
 .cms-menu__panel {
 	position: absolute;
 	top: calc(100% + 0.35rem);
-	right: 0;
+	left: 0;
 	z-index: 5;
+	max-width: calc(100vw - 2rem);
 	display: grid;
 	min-width: 160px;
 	padding: 0.4rem;
@@ -724,9 +728,29 @@
 	cursor: pointer;
 }
 
-.cms-menu__item:hover {
+.cms-menu__item:hover,
+.cms-menu__item:focus-visible {
 	background: var(--cms-accent-soft);
 	color: var(--cms-accent);
+}
+
+.cms-menu > summary:focus-visible,
+.cms-menu__item:focus-visible {
+	outline: 2px solid var(--cms-accent);
+	outline-offset: 2px;
+}
+
+.cms-menu[open] > summary {
+	border-color: var(--cms-accent);
+	color: var(--cms-accent);
+}
+
+/* La fila con el menú abierto pasa por encima de las de abajo, para que el panel no quede
+   tapado por la tarjeta siguiente. */
+.cms-section-row:has(.cms-menu[open]),
+.cms-product:has(.cms-menu[open]) {
+	position: relative;
+	z-index: 10;
 }
 
 /* ---------- Tipos de sección para agregar ---------- */

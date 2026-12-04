@@ -89,7 +89,7 @@ const PAYMENT_METHODS = [
 					maxlength="24"
 					autocomplete="tel"
 					inputmode="tel"
-					pattern="\+?[0-9\s()\-]{7,24}"
+					pattern="(?=(?:[^0-9]*[0-9]){7,15}[^0-9]*$)\+?[0-9\s\(\)\-]{7,24}"
 					placeholder="300 123 4567"
 					required
 				/>

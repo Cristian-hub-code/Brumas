@@ -240,6 +240,12 @@ escribir textos fijos ahí: agrega una columna y su campo en el panel.
   sección. `components/admin/AdminEnhance.astro` solo mejora la experiencia: contadores de
   caracteres, vista previa de la foto antes de subirla, aviso de cambios sin guardar y botón
   "Guardando…". Todo debe seguir funcionando sin JS.
+- **Menú "⋮" de cada sección** (Ocultar/Mostrar y Duplicar): es un `<details class="cms-menu"
+  name="cms-section-menu">`. El atributo `name` es nativo y deja abierto un solo menú a la
+  vez, también sin JS. `setupMenus()` de `AdminEnhance` agrega cerrarlo con Escape
+  (devolviendo el foco al ⋮) o con un clic fuera. El panel se ancla con `left: 0` y
+  `max-width: calc(100vw - 2rem)`, porque en anchos angostos las acciones bajan a su propia
+  línea y con `right: 0` se salía por la izquierda.
 
 ## Tienda del cliente (#tienda)
 
@@ -262,11 +268,14 @@ el menú.
   ancho, con la línea "N productos disponibles" encima de las tarjetas, para que se distinga
   de la historia.
 - **Hover de la tarjeta** (solo con mouse de verdad, `@media (hover: hover) and (pointer: fine)`):
-  un overlay (`product-card__overlay`) aparece sobre la foto con el botón "Agregar al pedido"
-  (o "Pedir por WhatsApp" sin JS) deslizándose hacia arriba, más zoom de la imagen, sombra
-  dorada y borde con gradiente. En touch/mobile ese overlay no se dibuja: ahí sigue el botón
-  de siempre debajo de la tarjeta (`product-card__body`), para no duplicar el control donde no
-  hay `:hover` real.
+  `product-card__overlay` es solo decorativo: un degradado con `aria-hidden="true"` y
+  `pointer-events: none` que aparece con `:hover`/`:focus-within`, junto con el zoom de la
+  imagen, la sombra dorada y el borde con gradiente. No lleva botones. El único "Agregar al
+  pedido" de cada tarjeta (o "Pedir por WhatsApp" sin JS) está en `product-card__body` y se ve
+  siempre, en escritorio y en touch. Así el control principal no depende del hover y no hay dos
+  controles iguales para Tab o el lector de pantalla. No vuelvas a poner botones en el
+  overlay: `:visible` de Playwright cuenta un botón con `opacity: 0`, así que una prueba
+  pasaría aunque el botón no se vea.
 - **Sin JS**: las tarjetas se ven igual. El botón "Agregar al pedido" y el del carrito del
   encabezado llevan `hidden` y el script los muestra. Sin JS, si hay `contact_whatsapp`, cada
   tarjeta ofrece "Pedir por WhatsApp", y el script quita ese enlace cuando arranca.
@@ -275,7 +284,10 @@ el menú.
   `{ id, qty }`. Nombre, precio y stock salen del JSON `#shop-products` que la página arma
   con datos de la base; en ese JSON `<` va escapado. Las cantidades se limitan al stock y a
   `MAX_QUANTITY_PER_ITEM`/`MAX_ITEMS` de `lib/checkout/validate.ts`: si cambias esos límites,
-  cambia también `MAX_QTY`/`MAX_LINES` del script.
+  cambia también `MAX_QTY`/`MAX_LINES` del script. El `pattern` del celular repite la regla de
+  `validate.ts` (de 7 a 15 dígitos, máximo 24 caracteres): si cambias una, cambia la otra. Los
+  navegadores compilan `pattern` con el flag `v`, y en ese modo `(`, `)` y `-` dentro de
+  `[...]` van escapados. Si no, el navegador descarta el patrón sin avisar.
 - **Pedido**: `POST /api/orders` en JSON, con el contrato de `orders.ts` (`language: "es"`,
   `privacyConsent: true`). Los códigos de error se traducen en `ERROR_MESSAGES` del script. Si
   agregas un código en `orders.ts`, agrégalo ahí también. Con `inventory_changed_retry` o
@@ -309,8 +321,8 @@ el menú.
   con `</script>` no pueda cerrar la etiqueta antes de tiempo. No inventa datos que no existen
   en `site_settings` (no hay dirección física en la base, por ejemplo): solo arma los campos
   que sí se conocen.
-- Pendiente: `robots.txt` todavía no bloquea `/admin` ni `/api`, así que el login del panel
-  queda técnicamente indexable.
+- `robots.txt` pide a los buscadores no entrar a `/admin` ni a `/api` (`Disallow`). Es solo un
+  aviso para los buscadores, no protege nada: la protección real es `src/middleware.ts`.
 
 ## Errores en formularios
 
