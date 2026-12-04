@@ -70,6 +70,31 @@ function whatsappHref(productName: string): string | null {
 								</div>
 							)}
 							{state === "sold_out" && <span class="product-card__badge">Agotado</span>}
+							{/* Solo aparece con hover real (mouse): el botón de abajo sigue siendo
+								el que se usa en touch, donde no hay :hover de verdad. */}
+							{state !== "sold_out" && (
+								<div class="product-card__overlay">
+									<button
+										type="button"
+										class="button button--solid product-card__add"
+										data-add-to-cart={product.id}
+										hidden
+									>
+										Agregar al pedido <span aria-hidden="true">+</span>
+									</button>
+									{fallbackHref && (
+										<a
+											class="button product-card__add"
+											href={fallbackHref}
+											target="_blank"
+											rel="noopener noreferrer"
+											data-no-js-order
+										>
+											Pedir por WhatsApp <span aria-hidden="true">↗</span>
+										</a>
+									)}
+								</div>
+							)}
 						</div>
 
 						<div class="product-card__body">

@@ -134,18 +134,25 @@ function sectionThumb(section: (typeof sections)[number]): string | null {
 												Ver
 											</a>
 										) : null}
-										<form method="post" action={action} class="cms-inline-form">
-											<input type="hidden" name="_action" value={section.is_visible ? "hide" : "show"} />
-											<button type="submit" class="cms-button cms-button--ghost cms-button--small">
-												{section.is_visible ? "Ocultar" : "Mostrar"}
-											</button>
-										</form>
-										<form method="post" action={action} class="cms-inline-form">
-											<input type="hidden" name="_action" value="duplicate" />
-											<button type="submit" class="cms-button cms-button--ghost cms-button--small">
-												Duplicar
-											</button>
-										</form>
+										<details class="cms-menu">
+											<summary class="cms-icon-button" aria-label="Más acciones" title="Más acciones">⋮</summary>
+											<div class="cms-menu__panel">
+												<form method="post" action={action} class="cms-inline-form">
+													<input
+														type="hidden"
+														name="_action"
+														value={section.is_visible ? "hide" : "show"}
+													/>
+													<button type="submit" class="cms-menu__item">
+														{section.is_visible ? "Ocultar" : "Mostrar"}
+													</button>
+												</form>
+												<form method="post" action={action} class="cms-inline-form">
+													<input type="hidden" name="_action" value="duplicate" />
+													<button type="submit" class="cms-menu__item">Duplicar</button>
+												</form>
+											</div>
+										</details>
 										<a class="cms-button cms-button--small" href={`/admin/home/sections/${section.id}/edit`}>
 											Editar
 										</a>

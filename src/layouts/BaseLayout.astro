@@ -8,11 +8,17 @@ interface Props {
 	// Variables CSS del tema (lib/home/theme.ts → themeStyle). Ya viene validado.
 	themeStyle?: string;
 	themeColor?: string;
+	// Datos estructurados LocalBusiness (lib/home/seo.ts → localBusinessJsonLd).
+	// Solo la portada lo pasa; el panel admin no lleva datos estructurados.
+	jsonLd?: Record<string, unknown>;
 }
 
-const { title, description, themeStyle, themeColor = "#11100f" } = Astro.props;
+const { title, description, themeStyle, themeColor = "#11100f", jsonLd } = Astro.props;
 // Imagen al compartir el enlace (WhatsApp, Facebook…): el logo, con URL absoluta.
 const shareImage = new URL("/images/marca/brumas-logo.jpg", Astro.url).href;
+// Igual que en el JSON de #shop-products (components/shop/Cart.astro): escapa "<"
+// para que un valor con "</script>" no pueda cerrar la etiqueta antes de tiempo.
+const jsonLdScript = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : null;
 ---
 
 <!doctype html>
@@ -20,7 +26,7 @@ const shareImage = new URL("/images/marca/brumas-logo.jpg", Astro.url).href;
 	<head>
 		<meta charset="UTF-8" />
 		<link rel="icon" type="image/svg+xml" href="/bruma-mark.svg" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<meta name="theme-color" content={themeColor} />
 		<meta name="description" content={description} />
@@ -34,6 +40,9 @@ const shareImage = new URL("/images/marca/brumas-logo.jpg", Astro.url).href;
 		<meta property="og:image:height" content="896" />
 		<meta property="og:image:alt" content="Logo de Brumas, café de especialidad: montañas entre la niebla" />
 		<meta name="twitter:card" content="summary_large_image" />
+		{jsonLdScript && (
+			<script type="application/ld+json" set:html={jsonLdScript} />
+		)}
 	</head>
 	<body>
 		<slot />

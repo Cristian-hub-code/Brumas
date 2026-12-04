@@ -264,6 +264,10 @@
 	margin: 0;
 }
 
+.cms-card__head .cms-lead {
+	font-size: 0.82rem;
+}
+
 .cms-card--danger {
 	border-color: rgb(226 132 124 / 30%);
 }
@@ -680,6 +684,49 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: 0.5rem;
+}
+
+.cms-menu {
+	position: relative;
+}
+
+.cms-menu > summary {
+	list-style: none;
+}
+
+.cms-menu > summary::-webkit-details-marker {
+	display: none;
+}
+
+.cms-menu__panel {
+	position: absolute;
+	top: calc(100% + 0.35rem);
+	right: 0;
+	z-index: 5;
+	display: grid;
+	min-width: 160px;
+	padding: 0.4rem;
+	border: 1px solid var(--cms-line);
+	border-radius: 10px;
+	background: var(--cms-surface-2);
+	box-shadow: var(--cms-shadow);
+}
+
+.cms-menu__item {
+	padding: 0.5rem 0.6rem;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: var(--cms-text);
+	font: inherit;
+	font-size: 0.85rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.cms-menu__item:hover {
+	background: var(--cms-accent-soft);
+	color: var(--cms-accent);
 }
 
 /* ---------- Tipos de sección para agregar ---------- */
@@ -1476,14 +1523,11 @@
 }
 
 .cms-app:has(.cms-main) {
+	position: relative;
+	isolation: isolate;
 	background:
 		radial-gradient(ellipse 60% 40% at 85% 0%, rgb(212 176 106 / 7%), transparent 70%),
 		var(--cms-bg);
-}
-
-.cms-app:has(.cms-main) {
-	position: relative;
-	isolation: isolate;
 }
 
 .cms-app:has(.cms-main)::before {

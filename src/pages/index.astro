@@ -5,6 +5,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import HomeSection from "../components/HomeSection.astro";
 import { loadSections, loadSettings, sectionAnchor } from "../lib/home/queries";
 import { contactLinks } from "../lib/home/contact";
+import { localBusinessJsonLd } from "../lib/home/seo";
 import { readHexColor, themeStyle } from "../lib/home/theme";
 import { loadShopProducts } from "../lib/shop/queries";
 import ShopSection from "../components/shop/ShopSection.astro";
@@ -30,15 +31,17 @@ const navItems = sections
 	.filter((section) => section.nav_label)
 	.map((section) => ({ href: `#${sectionAnchor(section.id)}`, label: section.nav_label }));
 if (settings.shop_nav_label) {
-	navItems.push({ href: "#tienda", label: settings.shop_nav_label });
+	// La tienda ahora es la primera sección de la página: el menú sigue ese orden.
+	navItems.unshift({ href: "#tienda", label: settings.shop_nav_label });
 }
-const shopMarker = String(sections.length + 1).padStart(2, "0");
+const shopMarker = "01";
 const headerCta =
 	firstSectionHref && settings.header_cta_label
 		? { href: firstSectionHref, label: settings.header_cta_label }
 		: null;
 const showSeal = settings.hero_seal_top || settings.hero_seal_mark || settings.hero_seal_bottom;
 const footerLinks = contactLinks(settings);
+const jsonLd = localBusinessJsonLd(settings, Astro.url);
 ---
 
 <BaseLayout
@@ -46,6 +49,7 @@ const footerLinks = contactLinks(settings);
 	description={settings.seo_description}
 	themeStyle={themeStyle(settings)}
 	themeColor={readHexColor(settings.theme_background) ?? undefined}
+	jsonLd={jsonLd}
 >
 	<SiteHeader
 		descriptor={settings.brand_descriptor}
@@ -117,8 +121,9 @@ const footerLinks = contactLinks(settings);
 			</div>
 		</section>
 
-		{sections.map((section, index) => <HomeSection section={section} number={index + 1} />)}
-
+		{/* La tienda va primero (justo tras la portada): el producto es protagonista,
+			no lo último que se ve tras un scroll largo. La historia de marca refuerza
+			después. Los marcadores "0N" se renumeran para que sigan en orden visual. */}
 		<ShopSection
 			products={products}
 			marker={shopMarker}
@@ -128,6 +133,8 @@ const footerLinks = contactLinks(settings);
 			description={settings.shop_description}
 			whatsapp={settings.contact_whatsapp}
 		/>
+
+		{sections.map((section, index) => <HomeSection section={section} number={index + 2} />)}
 	</main>
 
 	{products.length > 0 && <Cart products={products} whatsapp={settings.contact_whatsapp} />}

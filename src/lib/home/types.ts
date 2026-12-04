@@ -58,6 +58,7 @@ export type SiteSettings = Record<SettingsTextKey, string> &
 	ThemeSettings &
 	ContactSettings & {
 		hero_image_url: string | null;
+		updated_at: string;
 	};
 
 export type VideoProvider = "youtube" | "vimeo";

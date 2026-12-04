@@ -40,5 +40,27 @@ const { descriptor, navItems, cta, showCart = false } = Astro.props;
 				<span class="cart-toggle__count" data-cart-count aria-live="polite">0</span>
 			</button>
 		)}
+		{navItems.length > 0 && (
+			<details class="nav-menu">
+				<summary class="nav-menu__toggle" aria-label="Abrir menú de navegación">
+					<span class="nav-menu__bar" aria-hidden="true"></span>
+					<span class="nav-menu__bar" aria-hidden="true"></span>
+					<span class="nav-menu__bar" aria-hidden="true"></span>
+				</summary>
+				<nav class="nav-menu__panel" aria-label="Navegación principal (móvil)">
+					{navItems.map((item) => <a href={item.href}>{item.label}</a>)}
+				</nav>
+			</details>
+		)}
 	</div>
 </header>
+
+<script>
+	// Mejora progresiva: cierra el menú móvil al elegir un enlace. Sin JS el
+	// <details> sigue funcionando igual, solo queda abierto tras saltar de sección.
+	for (const menu of document.querySelectorAll<HTMLDetailsElement>(".nav-menu")) {
+		for (const link of menu.querySelectorAll("a")) {
+			link.addEventListener("click", () => menu.removeAttribute("open"));
+		}
+	}
+</script>

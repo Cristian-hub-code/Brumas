@@ -35,6 +35,32 @@ sesión en el panel admin en local. Ver "Secretos y configuración" más abajo.
 Nunca ejecutes `git commit` (ni nada que cree un commit) en este repo. El usuario hace sus
 commits a mano.
 
+## Coordinación entre varios agentes
+
+Cuando este repo se trabaja con varias sesiones de Claude Code abiertas al mismo tiempo, el
+usuario las nombra por rol: "funciones" (backend/API/base de datos), "diseño" (UI/UX/CSS/
+contenido visual/fotos) y "auditor". Una sesión adicional, nombrada "auditor sr" o similar,
+queda como auditora senior sobre las otras tres, con estas reglas:
+
+- La auditora senior revisa el código, la D1 local y el sitio en vivo de forma activa y
+  **verifica por su cuenta** lo que cada agente reporta (leer el diff, correr la consulta,
+  abrir el archivo) en vez de confiar solo en el mensaje del otro agente. Si un hallazgo
+  propio no se sostiene al verificarlo con datos (por ejemplo una comparación visual contra
+  una medición objetiva), lo retira explícitamente en vez de insistir.
+- Tiene autoridad para dar órdenes de corrección o de nueva funcionalidad/diseño
+  directamente a "funciones" o "diseño" según corresponda, sin tener que pasar primero por
+  "auditor" ni esperar confirmación del usuario para cada una.
+- Si un agente par reporta estar bloqueado por un permiso que el propio sistema le niega
+  (un prompt de aprobación atascado en su ventana), la auditora senior no debe intentar
+  hacer esa acción en su lugar para "destrabarlo" — eso salta el permiso que le negaron a
+  esa sesión. Hay que avisarle al usuario para que lo apruebe directamente en esa ventana.
+- **Solo la auditora senior edita este archivo (AGENTS.md).** Los otros tres agentes no lo
+  tocan: si hacen algo que valga la pena documentar aquí, se lo avisan a ella (qué pasó y
+  qué debería quedar registrado) y ella decide si lo agrega.
+- Para evitar instrucciones contradictorias hacia "funciones"/"diseño", los agentes se
+  avisan entre sí antes de despachar una orden nueva al mismo agente (quién pidió qué),
+  sobre todo si toca una migración nueva en `migrations/` (para no duplicar el número).
+
 ## Estructura del proyecto
 
 ```text
@@ -217,11 +243,16 @@ escribir textos fijos ahí: agrega una columna y su campo en el panel.
 
 ## Tienda del cliente (#tienda)
 
-La página de inicio termina con la tienda: `components/shop/ShopSection.astro` muestra los
-productos con `is_active = 1` (`lib/shop/queries.ts`), después de las secciones de
-`home_sections`. Su encabezado y su enlace del menú salen de `site_settings.shop_*`
-(`migrations/0008_shop_texts.sql`), editables en `/admin/home/hero` en el grupo "Tienda". Si
-`shop_nav_label` está vacío, la tienda no sale en el menú.
+La tienda va primera en la página de inicio, justo después de la portada y antes de las
+secciones de `home_sections` (la historia de marca refuerza después, no abre el sitio): el
+producto es lo segundo que se ve, no lo último tras un scroll largo. `index.astro` arma esto
+poniendo `<ShopSection>` antes de `sections.map(...)`, con `shopMarker` fijo en `"01"` y las
+secciones de historia renumeradas a `index + 2`; el enlace de la tienda en el menú también va
+primero (`navItems.unshift(...)`, no `push`). `components/shop/ShopSection.astro` muestra los
+productos con `is_active = 1` (`lib/shop/queries.ts`). Su encabezado y su enlace del menú
+salen de `site_settings.shop_*` (`migrations/0008_shop_texts.sql`), editables en
+`/admin/home/hero` en el grupo "Tienda". Si `shop_nav_label` está vacío, la tienda no sale en
+el menú.
 
 - **Tarjetas**: precio con `$<n>.toLocaleString("es-CO")`, igual que en `/admin`. Con stock de
   5 o menos dice "Últimas N unidades". Con stock 0 sale "Agotado" y no tiene botón para
@@ -230,6 +261,12 @@ productos con `is_active = 1` (`lib/shop/queries.ts`), después de las secciones
   con `object-fit: cover`. La tienda va en una franja de `--color-carbon-raised` a todo el
   ancho, con la línea "N productos disponibles" encima de las tarjetas, para que se distinga
   de la historia.
+- **Hover de la tarjeta** (solo con mouse de verdad, `@media (hover: hover) and (pointer: fine)`):
+  un overlay (`product-card__overlay`) aparece sobre la foto con el botón "Agregar al pedido"
+  (o "Pedir por WhatsApp" sin JS) deslizándose hacia arriba, más zoom de la imagen, sombra
+  dorada y borde con gradiente. En touch/mobile ese overlay no se dibuja: ahí sigue el botón
+  de siempre debajo de la tarjeta (`product-card__body`), para no duplicar el control donde no
+  hay `:hover` real.
 - **Sin JS**: las tarjetas se ven igual. El botón "Agregar al pedido" y el del carrito del
   encabezado llevan `hidden` y el script los muestra. Sin JS, si hay `contact_whatsapp`, cada
   tarjeta ofrece "Pedir por WhatsApp", y el script quita ese enlace cuando arranca.
@@ -246,13 +283,34 @@ productos con `is_active = 1` (`lib/shop/queries.ts`), después de las secciones
   perder lo escrito. Si llega un 201 con `backorderQuantity > 0` (stock agotado entre la carga
   y el envío), se avisa. Al terminar se muestra `#<8 primeros caracteres del id>` y, si hay
   `contact_whatsapp`, un enlace a `wa.me` con el resumen del pedido.
-- **Encabezado**: es fijo (`position: sticky`, fondo a todo el ancho con
-  `box-shadow` + `clip-path`). `html` tiene `scroll-padding-top` para que las anclas no
-  queden tapadas. En móvil, si hay tienda, el botón "Tu pedido" reemplaza al enlace del
-  encabezado.
+- **Encabezado**: es fijo (`position: sticky`). El fondo a todo el ancho (sombra + `clip-path`)
+  va en `.site-header::before`, no en `.site-header` mismo: un `clip-path` en el propio
+  elemento recorta también a sus hijos, y el panel del menú móvil pinta fuera de los 94px de
+  alto del header. `html` tiene `scroll-padding-top` para que las anclas no queden tapadas. En
+  móvil, si hay tienda, el botón "Tu pedido" reemplaza al enlace del encabezado.
+- **Menú en móvil**: en ≤760px `.site-nav` se oculta y aparece `.nav-menu`, un menú hamburguesa
+  con `<details>`/`<summary>` nativos (sin librería, funciona sin JS) que muestra los mismos
+  `navItems`. Un script pequeño en `SiteHeader.astro` solo cierra el `<details>` al elegir un
+  enlace; es mejora progresiva, no requisito.
 - **Tipos**: en los `<script>` del cliente usa `appendChild`/`replaceChildren`, no `append`,
   porque `worker-configuration.d.ts` redefine `Element.append` (HTMLRewriter) y `astro check`
   falla.
+
+## SEO técnico
+
+- `src/pages/robots.txt.ts` y `src/pages/sitemap.xml.ts` son rutas (`prerender = false`), no
+  archivos estáticos en `public/`: el dominio sale de `url.origin` de cada petición, así
+  funciona igual en local, en `*.workers.dev` y en el dominio final sin tocar código. El sitio
+  público es una sola página (`/`, con anclas por sección), así que el sitemap solo lista esa
+  URL, con `<lastmod>` desde `site_settings.updated_at`.
+- `lib/home/seo.ts` arma el JSON-LD `LocalBusiness` que `BaseLayout` imprime en un
+  `<script type="application/ld+json">` en la portada (prop `jsonLd`, solo `index.astro` lo
+  pasa). Igual que el JSON de `#shop-products` en `Cart.astro`, escapa `<` para que un valor
+  con `</script>` no pueda cerrar la etiqueta antes de tiempo. No inventa datos que no existen
+  en `site_settings` (no hay dirección física en la base, por ejemplo): solo arma los campos
+  que sí se conocen.
+- Pendiente: `robots.txt` todavía no bloquea `/admin` ni `/api`, así que el login del panel
+  queda técnicamente indexable.
 
 ## Errores en formularios
 
@@ -273,8 +331,10 @@ permite rellenar un campo de archivo). Pon `data-restore` en los formularios nue
 Los clientes no tienen login ni cuenta: compran como invitados y `orders.ts` guarda sus
 datos en el pedido. El único acceso con usuario y contraseña es el panel admin.
 
-Las tablas `customers` y `customer_addresses` y la columna `orders.customer_id` (de
-`migrations/0004_customers.sql`) siguen en la base pero ya no se usan.
+Las tablas `customers` y `customer_addresses` y la columna `orders.customer_id` que había
+sembrado `migrations/0004_customers.sql` nunca se usaron y ya se eliminaron por completo
+(`migrations/0010_remove_customer_accounts.sql`). No las vuelvas a crear ni agregues código
+que las use.
 
 ## Secretos y configuración
 
