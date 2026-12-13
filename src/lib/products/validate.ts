@@ -3,9 +3,16 @@ import {
 	ALLOWED_IMAGE_TYPES,
 	MAX_IMAGE_BYTES,
 	matchesImageSignature,
+	readImageField,
+	type UploadedImage,
 } from "../media/images";
 
 const MAX_TEXT_LENGTH = 500;
+
+/** Cuántas fotos de galería se pueden subir de una vez (sin límite al total guardado). */
+export const MAX_PRODUCT_GALLERY_UPLOAD = 4;
+
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 function readText(formData: FormData, key: string, maxLength: number): string | null {
 	const value = formData.get(key);
@@ -80,4 +87,31 @@ export async function parseProductForm(
 		isActive,
 		image,
 	};
+}
+
+/** Lee el campo de subida de varias fotos de galería a la vez. */
+export async function parseProductGalleryUpload(
+	formData: FormData,
+): Promise<ParseResult<UploadedImage[]>> {
+	const files = formData.getAll("images").filter(
+		(value) => value instanceof File && value.size > 0,
+	);
+
+	if (files.length === 0) {
+		return { ok: false, error: "invalid_gallery_images" };
+	}
+	if (files.length > MAX_PRODUCT_GALLERY_UPLOAD) {
+		return { ok: false, error: "too_many_images" };
+	}
+
+	const images: UploadedImage[] = [];
+	for (const file of files) {
+		const image = await readImageField(file);
+		if (!image || image === "invalid") {
+			return { ok: false, error: "invalid_image" };
+		}
+		images.push(image);
+	}
+
+	return { ok: true, value: images };
 }

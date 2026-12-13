@@ -1,7 +1,7 @@
 ---
 import { env } from "cloudflare:workers";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { productFormSuccess } from "../../lib/products/messages";
+import { productFormError, productFormSuccess } from "../../lib/products/messages";
 import type { ProductRecord } from "../../lib/products/types";
 
 export const prerender = false;
@@ -10,6 +10,7 @@ export const prerender = false;
 const LOW_STOCK = 5;
 
 const success = productFormSuccess(Astro.url);
+const error = productFormError(Astro.url);
 const filter = Astro.url.searchParams.get("ver");
 const result = await env.DB.prepare(
 	"SELECT * FROM products ORDER BY is_active DESC, created_at DESC",
@@ -55,6 +56,7 @@ const price = (value: number) => `$${value.toLocaleString("es-CO")}`;
 	</header>
 
 	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
 
 	<div class="cms-stats">
 		<div class="cms-stat"><strong>{counts.active}</strong><span>activos</span></div>

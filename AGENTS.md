@@ -161,6 +161,17 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   aunque diga serlo. No quites la revisión de firma.
 - Al reemplazar la foto de un producto se borra la anterior de R2
   (`src/pages/api/admin/products/[id].ts`) para no acumular fotos viejas.
+- **Galería de fotos** (`migrations/0012_product_images.sql`): además de la foto de
+  portada (`products.image_url`), cada producto puede tener fotos extra sin límite en
+  `product_images` (mismo patrón que `home_gallery_images`). Se administran desde
+  `/admin/products/[id]/edit` (subir hasta 4 a la vez con `MAX_PRODUCT_GALLERY_UPLOAD`,
+  reordenar o quitar una por una) vía `/api/admin/products/[id]/images` (subir) y
+  `/api/admin/products/images/[id]` (mover/borrar). `lib/shop/queries.ts` arma
+  `ShopProduct.gallery_urls` con un `JOIN` aparte; `ShopSection.astro` muestra portada +
+  galería apiladas (`product-card__photo`, con `data-active` en la visible) y las va
+  rotando solo con mouse de verdad (`@media (hover: hover) and (pointer: fine)`, igual
+  que `product-card__overlay`): sin JS o en touch se queda en la portada, sin romper
+  nada.
 - **Eliminar un producto en realidad lo desactiva** (`is_active = 0`). Nunca se borra,
   porque `order_items.product_id` no tiene `ON DELETE` y los pedidos viejos deben seguir
   apuntando a él. `orders.ts` ya solo consulta `is_active = 1`.

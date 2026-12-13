@@ -18,6 +18,15 @@ export interface ParsedProductImage {
 	bytes: ArrayBuffer;
 }
 
+/** Foto extra de la galería de un producto (ver migrations/0012_product_images.sql). */
+export interface ProductImageRecord {
+	id: string;
+	product_id: string;
+	image_url: string;
+	position: number;
+	created_at: string;
+}
+
 export interface ParsedProductForm {
 	slug: string;
 	nameEs: string;

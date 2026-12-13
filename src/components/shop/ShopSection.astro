@@ -54,16 +54,33 @@ function whatsappHref(productName: string): string | null {
 			{products.map((product) => {
 				const state = stockState(product.stock_quantity);
 				const fallbackHref = whatsappHref(product.name_es);
+				// La portada (image_url) va primero; el resto son fotos extra de la galería.
+				const photos = product.image_url
+					? [product.image_url, ...product.gallery_urls]
+					: product.gallery_urls;
 				return (
 					<li class="product-card">
-						<div class="product-card__media">
-							{product.image_url ? (
-								<img
-									src={product.image_url}
-									alt={product.name_es}
-									loading="lazy"
-									decoding="async"
-								/>
+						<div class="product-card__media" data-gallery={photos.length > 1 ? "" : undefined}>
+							{photos.length > 0 ? (
+								<>
+									{photos.map((url, index) => (
+										<img
+											class="product-card__photo"
+											src={url}
+											alt={product.name_es}
+											loading="lazy"
+											decoding="async"
+											data-active={index === 0 ? "" : undefined}
+										/>
+									))}
+									{photos.length > 1 && (
+										<div class="product-card__dots" aria-hidden="true">
+											{photos.map((_, index) => (
+												<span class:list={["product-card__dot", { "is-active": index === 0 }]}></span>
+											))}
+										</div>
+									)}
+								</>
 							) : (
 								<div class="product-card__placeholder" aria-hidden="true">
 									<span>B</span>
@@ -132,3 +149,34 @@ function whatsappHref(productName: string): string | null {
 		<li>El envío se cotiza según tu ciudad</li>
 	</ul>
 </section>
+
+{/* Con varias fotos, las va rotando al pasar el mouse sobre la tarjeta (solo con mouse
+	de verdad: igual que product-card__overlay, se queda en la primera foto sin esto). */}
+<script>
+	if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+		for (const card of document.querySelectorAll<HTMLElement>(".product-card[data-gallery]")) {
+			const photos = card.querySelectorAll<HTMLElement>(".product-card__photo");
+			const dots = card.querySelectorAll<HTMLElement>(".product-card__dot");
+			if (photos.length < 2) continue;
+
+			let index = 0;
+			let timer: ReturnType<typeof setInterval> | null = null;
+
+			function show(next: number) {
+				photos[index]?.removeAttribute("data-active");
+				dots[index]?.classList.remove("is-active");
+				index = next;
+				photos[index]?.setAttribute("data-active", "");
+				dots[index]?.classList.add("is-active");
+			}
+
+			card.addEventListener("mouseenter", () => {
+				timer = setInterval(() => show((index + 1) % photos.length), 1100);
+			});
+			card.addEventListener("mouseleave", () => {
+				if (timer) clearInterval(timer);
+				show(0);
+			});
+		}
+	}
+</script>

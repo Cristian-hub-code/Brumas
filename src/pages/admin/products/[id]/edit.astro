@@ -3,11 +3,14 @@ import { env } from "cloudflare:workers";
 import AdminLayout from "../../../../layouts/AdminLayout.astro";
 import ProductFields from "../../../../components/admin/ProductFields.astro";
 import type { ProductRecord } from "../../../../lib/products/types";
-import { productFormError } from "../../../../lib/products/messages";
+import { productFormError, productFormSuccess } from "../../../../lib/products/messages";
+import { loadProductImages } from "../../../../lib/products/queries";
+import { MAX_PRODUCT_GALLERY_UPLOAD } from "../../../../lib/products/validate";
 
 export const prerender = false;
 
 const error = productFormError(Astro.url);
+const success = productFormSuccess(Astro.url);
 
 const { id } = Astro.params;
 const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
@@ -17,6 +20,8 @@ const product = await env.DB.prepare("SELECT * FROM products WHERE id = ?")
 if (!product) {
 	return Astro.redirect("/admin");
 }
+
+const images = await loadProductImages(env.DB, product.id);
 
 const action = `/api/admin/products/${product.id}`;
 ---
@@ -30,6 +35,7 @@ const action = `/api/admin/products/${product.id}`;
 	<h1>{product.name_es}</h1>
 
 	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
 
 	<form method="post" action={action} enctype="multipart/form-data" class="cms-form cms-form--narrow" data-restore>
 		<ProductFields product={product} />
@@ -38,6 +44,65 @@ const action = `/api/admin/products/${product.id}`;
 			<a href="/admin" class="cms-button cms-button--ghost">Cancelar</a>
 		</div>
 	</form>
+
+	<section class="cms-card" style="margin-top: 2.5rem">
+		<h2>Galería de fotos ({images.length})</h2>
+		<p class="cms-lead">
+			Además de la foto de portada de arriba, agrega todas las fotos extra que quieras: se
+			muestran en la tienda al pasar el mouse sobre la tarjeta del producto.
+		</p>
+
+		{images.length > 0 ? (
+			<ul class="cms-gallery">
+				{images.map((image, index) => (
+					<li>
+						<img class="cms-thumb" src={image.image_url} alt="" width="220" height="150" />
+						<div class="cms-gallery__controls">
+							<div class="cms-gallery__buttons">
+								<form method="post" action={`/api/admin/products/images/${image.id}`} class="cms-inline-form">
+									<input type="hidden" name="_action" value="move_up" />
+									<button type="submit" class="cms-link-button" disabled={index === 0}>
+										← Antes
+									</button>
+								</form>
+								<form method="post" action={`/api/admin/products/images/${image.id}`} class="cms-inline-form">
+									<input type="hidden" name="_action" value="move_down" />
+									<button
+										type="submit"
+										class="cms-link-button"
+										disabled={index === images.length - 1}
+									>
+										Después →
+									</button>
+								</form>
+								<form method="post" action={`/api/admin/products/images/${image.id}`} class="cms-inline-form">
+									<input type="hidden" name="_action" value="delete" />
+									<button type="submit" class="cms-link-button">Quitar foto</button>
+								</form>
+							</div>
+						</div>
+					</li>
+				))}
+			</ul>
+		) : (
+			<p class="cms-help">Todavía no tiene fotos de galería, solo la de portada.</p>
+		)}
+
+		<form
+			method="post"
+			action={`${action}/images`}
+			enctype="multipart/form-data"
+			class="cms-form"
+		>
+			<label>
+				Agregar fotos (hasta {MAX_PRODUCT_GALLERY_UPLOAD} a la vez; PNG, JPG o WEBP, máx. 5MB cada una)
+				<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple required />
+			</label>
+			<div class="cms-actions">
+				<button type="submit" class="cms-button">Subir fotos</button>
+			</div>
+		</form>
+	</section>
 
 	<section class="cms-card cms-form--narrow" style="margin-top: 2.5rem">
 		<h2>{product.is_active ? "Desactivar producto" : "Activar producto"}</h2>

@@ -89,7 +89,7 @@ function extensionFor(mimeType: string): string {
 export async function storeImage(
 	bucket: R2Bucket,
 	publicBaseUrl: string,
-	folder: "home",
+	folder: "home" | "products",
 	image: UploadedImage,
 ): Promise<string> {
 	const objectKey = `${folder}/${crypto.randomUUID()}.${extensionFor(image.contentType)}`;

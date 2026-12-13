@@ -8,6 +8,8 @@ export interface ShopProduct {
 	image_url: string | null;
 	price_cop: number;
 	stock_quantity: number;
+	// Fotos extra de product_images, en orden, sin incluir la de portada (image_url).
+	gallery_urls: string[];
 }
 
 /** A partir de esta cantidad (inclusive) la tarjeta avisa "Últimas N unidades". */
@@ -18,15 +20,37 @@ export const LOW_STOCK_THRESHOLD = 5;
  * de los triggers de reservations al crear el pedido (ver migrations/0003).
  */
 export async function loadShopProducts(db: D1Database): Promise<ShopProduct[]> {
-	const result = await db
-		.prepare(`
-			SELECT id, slug, name_es, description_es, image_url, price_cop, stock_quantity
-			FROM products
-			WHERE is_active = 1
-			ORDER BY created_at, name_es
-		`)
-		.all<ShopProduct>();
-	return result.results;
+	const [productsResult, imagesResult] = await Promise.all([
+		db
+			.prepare(`
+				SELECT id, slug, name_es, description_es, image_url, price_cop, stock_quantity
+				FROM products
+				WHERE is_active = 1
+				ORDER BY created_at, name_es
+			`)
+			.all<Omit<ShopProduct, "gallery_urls">>(),
+		db
+			.prepare(`
+				SELECT product_images.product_id AS product_id, product_images.image_url AS image_url
+				FROM product_images
+				JOIN products ON products.id = product_images.product_id
+				WHERE products.is_active = 1
+				ORDER BY product_images.product_id, product_images.position
+			`)
+			.all<{ product_id: string; image_url: string }>(),
+	]);
+
+	const galleryByProduct = new Map<string, string[]>();
+	for (const row of imagesResult.results) {
+		const list = galleryByProduct.get(row.product_id) ?? [];
+		list.push(row.image_url);
+		galleryByProduct.set(row.product_id, list);
+	}
+
+	return productsResult.results.map((product) => ({
+		...product,
+		gallery_urls: galleryByProduct.get(product.id) ?? [],
+	}));
 }
 
 /** 30000 → "$30.000", igual que en /admin. El carrito (Cart.astro) usa la misma forma. */

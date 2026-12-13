@@ -3,6 +3,10 @@ const productFormErrors: Record<string, string> = {
 		"Revisa los datos: el slug solo admite minúsculas, números y guiones; nombre, precio y stock son obligatorios; la foto debe ser PNG, JPG o WEBP real de máximo 5MB.",
 	slug_already_exists: "Ya existe otro producto con ese slug. Usa uno diferente.",
 	request_too_large: "La foto es demasiado pesada. El máximo es 5MB.",
+	product_not_found: "Ese producto ya no existe.",
+	invalid_gallery_images: "Elige al menos una foto para agregar a la galería.",
+	too_many_images: "Puedes subir hasta 4 fotos a la vez. Agrega el resto en otra subida.",
+	invalid_image: "Cada foto debe ser PNG, JPG o WEBP real de máximo 5MB.",
 };
 
 const productSuccess: Record<string, string> = {
@@ -10,6 +14,8 @@ const productSuccess: Record<string, string> = {
 	product_saved: "Producto guardado.",
 	product_activated: "Producto activado: ya se puede comprar.",
 	product_deactivated: "Producto desactivado: ya no se puede comprar.",
+	images_added: "Fotos agregadas a la galería.",
+	image_deleted: "Foto eliminada de la galería.",
 };
 
 export function productFormError(url: URL): string | null {
