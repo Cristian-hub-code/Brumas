@@ -184,6 +184,45 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   funciona con JS. Los mensajes de éxito (`?success=product_*`) están en
   `lib/products/messages.ts`.
 
+## Pedidos (/admin/pedidos)
+
+Los pedidos que llegan desde la tienda (`POST /api/orders`) no tenían ninguna pantalla de
+administración; `orders.status` ya traía el enum correcto desde `migrations/0001_initial.sql`
+(`pending_whatsapp → confirmed → fulfilled`, o `cancelled`), así que `/admin/pedidos`
+(`lib/orders/`) solo le puso una interfaz encima:
+
+- **Listado**: `/admin/pedidos` muestra cada pedido con su número (`#<8 primeros caracteres
+  del id, mayúsculas>`, igual que en `Cart.astro`), cliente, ciudad, los productos pedidos y
+  el total (o "Por cotizar" si `total_cop`/`shipping_cop` siguen en `NULL`, como los deja
+  `orders.ts` al crearlos). Filtros por estado con `?ver=pendientes|despachados|completados|descartados`.
+- **Acciones** (`/api/admin/orders/[id]`, `_action=dispatch|complete|discard`):
+  - *Despachar* (`pending_whatsapp → confirmed`): además pasa sus reservas de `active` a
+    `confirmed`, para que el barrido de reservas vencidas de `orders.ts` (que solo toca
+    `status = 'active'`) ya no las libere por accidente si el pedido tarda en completarse.
+  - *Completar despacho* (`confirmed → fulfilled`): solo disponible después de despachar.
+  - *Descartar* (`pending_whatsapp` o `confirmed` → `cancelled`): suelta las reservas de ese
+    pedido (`active` o `confirmed` → `released`), lo que devuelve el stock vía los triggers
+    de `migrations/0003_reservation_inventory.sql`. Por eso hizo falta
+    `migrations/0013_reservation_release_confirmed.sql`: el trigger original
+    `reservation_releases_stock` solo restituía stock si la reserva seguía `active`: una vez
+    despachada (`confirmed`), descartarla no devolvía nada. Ahora el trigger libera stock
+    desde `active` o `confirmed`.
+  - Cada mutación revisa el estado actual antes de aplicarse (en `lib/orders/queries.ts`) y
+    responde `?error=invalid_status` si el pedido ya cambió de estado (dos clics, otra
+    pestaña) o `?error=order_not_found` si ya no existe.
+- **`expired`** (reservas vencidas sin que nadie actuara) no tiene acción manual todavía: lo
+  resuelve solo el barrido de `orders.ts` al crear un pedido nuevo. No se tocó.
+- **Consulta pública** (`/pedido`, distinta de escribir por WhatsApp: acá no se contacta a
+  nadie, solo se mira el estado): la persona escribe su número de pedido (los primeros 8
+  caracteres del id, como lo ve en la pantalla de "pedido recibido") *y* el teléfono con el
+  que lo hizo. `findOrderForCustomer()` en `lib/orders/queries.ts` exige los dos para no
+  dejar ver los datos de entrega de otra persona solo con adivinar o compartir el número
+  (que no es secreto: sale en la URL de confirmación). Muestra estado, productos, totales
+  (o "Por cotizar" si `total_cop`/`shipping_cop` siguen en `NULL`) y los datos de entrega
+  que la persona ya había dado. El botón "Consultar el estado de mi pedido" de la pantalla
+  de pedido recibido (`Cart.astro`) ya lleva el número prellenado; el teléfono hay que
+  escribirlo de nuevo cada vez, a propósito.
+
 ## Página de inicio editable (/admin/home)
 
 Todo lo que se ve en `/` sale de D1 (`migrations/0005_home_content.sql`), así que
@@ -240,6 +279,16 @@ escribir textos fijos ahí: agrega una columna y su campo en el panel.
   Facebook y TikTok solo aceptan `https` con el dominio de esa red. WhatsApp acepta solo
   dígitos (va a `wa.me`). El correo usa una regex estricta, para que no se cuelen parámetros
   en `mailto:`. Ver `lib/home/contact.ts`.
+- **Dos números de WhatsApp** (`migrations/0014_whatsapp_second_number.sql`): además de
+  `contact_whatsapp`, hay `contact_whatsapp_2` (ambos opcionales) y una etiqueta para cada
+  uno (`contact_whatsapp_label`/`_2`, por ejemplo "Ventas"/"Pedidos"; vacía usa "WhatsApp
+  1"/"WhatsApp 2" por defecto). `whatsappContacts()` en `lib/home/contact.ts` arma la lista
+  de los que sí están configurados; la usan el pie de página y el botón flotante
+  (`WhatsAppFloat.astro`, agregado en `index.astro`, visible en toda la portada). Con un
+  solo número es un enlace directo a `wa.me`; con dos, un `<details>` nativo (sin JS) deja
+  elegir a cuál escribir. Un sitio no puede hacer que WhatsApp envíe el mensaje solo: abre
+  el chat con un texto ya escrito y la persona le da "Enviar" ella misma, así que con dos
+  números el mensaje no llega a ambos a la vez por diseño; la persona elige uno.
 - **Diseño del panel**: `AdminLayout` (barra lateral) más `admin.css`, que tiene su propia
   paleta `--cms-*`, así cambiar la apariencia del sitio no cambia el panel. Al final de
   `admin.css` está la capa visual (relieve, detalles dorados y la ilustración

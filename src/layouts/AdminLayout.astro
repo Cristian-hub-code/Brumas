@@ -3,7 +3,7 @@ import BaseLayout from "./BaseLayout.astro";
 import AdminEnhance from "../components/admin/AdminEnhance.astro";
 import "../styles/admin.css";
 
-type Current = "products" | "home" | "hero" | "theme" | "contact";
+type Current = "products" | "orders" | "home" | "hero" | "theme" | "contact";
 
 interface Props {
 	title: string;
@@ -24,7 +24,10 @@ const groups: { label: string; items: { key: Current; href: string; label: strin
 	},
 	{
 		label: "Tienda",
-		items: [{ key: "products", href: "/admin", label: "Productos", icon: "◈" }],
+		items: [
+			{ key: "products", href: "/admin", label: "Productos", icon: "◈" },
+			{ key: "orders", href: "/admin/pedidos", label: "Pedidos", icon: "⚑" },
+		],
 	},
 ];
 ---

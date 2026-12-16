@@ -7,6 +7,9 @@ export interface ContactSettings {
 	contact_facebook: string;
 	contact_tiktok: string;
 	contact_whatsapp: string;
+	contact_whatsapp_label: string;
+	contact_whatsapp_2: string;
+	contact_whatsapp_label_2: string;
 	contact_email: string;
 }
 
@@ -15,6 +18,9 @@ export const CONTACT_KEYS = [
 	"contact_facebook",
 	"contact_tiktok",
 	"contact_whatsapp",
+	"contact_whatsapp_label",
+	"contact_whatsapp_2",
+	"contact_whatsapp_label_2",
 	"contact_email",
 ] as const satisfies readonly (keyof ContactSettings)[];
 
@@ -68,12 +74,24 @@ function readEmail(value: FormDataEntryValue | null): string | null {
 	return email.length <= 120 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ? email : null;
 }
 
+/** Etiqueta libre del botón de WhatsApp (ej. "Ventas", "Pedidos"); vacío = usa el valor por defecto. */
+function readWhatsappLabel(value: FormDataEntryValue | null): string | null {
+	if (typeof value !== "string") {
+		return "";
+	}
+	const trimmed = value.trim();
+	return trimmed.length <= 40 ? trimmed : null;
+}
+
 export function parseContactForm(formData: FormData): ContactSettings | null {
 	const result = {
 		contact_instagram: readSocialUrl(formData.get("contact_instagram"), SOCIAL_HOSTS.contact_instagram),
 		contact_facebook: readSocialUrl(formData.get("contact_facebook"), SOCIAL_HOSTS.contact_facebook),
 		contact_tiktok: readSocialUrl(formData.get("contact_tiktok"), SOCIAL_HOSTS.contact_tiktok),
 		contact_whatsapp: readWhatsapp(formData.get("contact_whatsapp")),
+		contact_whatsapp_label: readWhatsappLabel(formData.get("contact_whatsapp_label")),
+		contact_whatsapp_2: readWhatsapp(formData.get("contact_whatsapp_2")),
+		contact_whatsapp_label_2: readWhatsappLabel(formData.get("contact_whatsapp_label_2")),
 		contact_email: readEmail(formData.get("contact_email")),
 	};
 
@@ -96,11 +114,36 @@ export function contactLinks(settings: Partial<ContactSettings>): ContactLink[] 
 	if (facebook?.startsWith("https://")) links.push({ label: "Facebook", href: facebook });
 	const tiktok = settings.contact_tiktok;
 	if (tiktok?.startsWith("https://")) links.push({ label: "TikTok", href: tiktok });
-	if (settings.contact_whatsapp && /^\d+$/.test(settings.contact_whatsapp)) {
-		links.push({ label: "WhatsApp", href: `https://wa.me/${settings.contact_whatsapp}` });
+	for (const contact of whatsappContacts(settings)) {
+		links.push({ label: contact.label, href: `https://wa.me/${contact.phone}` });
 	}
 	if (settings.contact_email) {
 		links.push({ label: "Correo", href: `mailto:${settings.contact_email}` });
 	}
 	return links;
+}
+
+export interface WhatsAppContact {
+	label: string;
+	phone: string;
+}
+
+/** Números de WhatsApp configurados con su etiqueta, para el botón flotante y el pie. */
+export function whatsappContacts(settings: Partial<ContactSettings>): WhatsAppContact[] {
+	const contacts: WhatsAppContact[] = [];
+	const hasSecond = !!settings.contact_whatsapp_2 && /^\d+$/.test(settings.contact_whatsapp_2);
+
+	if (settings.contact_whatsapp && /^\d+$/.test(settings.contact_whatsapp)) {
+		contacts.push({
+			label: settings.contact_whatsapp_label || (hasSecond ? "WhatsApp 1" : "WhatsApp"),
+			phone: settings.contact_whatsapp,
+		});
+	}
+	if (hasSecond) {
+		contacts.push({
+			label: settings.contact_whatsapp_label_2 || "WhatsApp 2",
+			phone: settings.contact_whatsapp_2 as string,
+		});
+	}
+	return contacts;
 }

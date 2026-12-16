@@ -1364,6 +1364,20 @@
 	opacity: 0.5;
 }
 
+/* Fila de pedido (/admin/pedidos): sin foto, así que solo 3 columnas en vez de 4. */
+.cms-product--order {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: start;
+}
+
+.cms-order-items {
+	margin: 0.4rem 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--cms-muted);
+	font-size: 0.85rem;
+}
+
 .cms-product__photo {
 	display: grid;
 	width: 56px;

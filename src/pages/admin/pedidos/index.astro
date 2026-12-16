@@ -1,0 +1,148 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { orderFormError, orderFormSuccess } from "../../../lib/orders/messages";
+import { loadOrderCounts, loadOrders } from "../../../lib/orders/queries";
+import type { OrderStatus } from "../../../lib/orders/types";
+
+export const prerender = false;
+
+const success = orderFormSuccess(Astro.url);
+const error = orderFormError(Astro.url);
+
+const filterParam = Astro.url.searchParams.get("ver");
+const filterByKey: Record<string, OrderStatus> = {
+	pendientes: "pending_whatsapp",
+	despachados: "confirmed",
+	completados: "fulfilled",
+	descartados: "cancelled",
+};
+const activeStatus = filterByKey[filterParam ?? ""] ?? null;
+
+const [counts, orders] = await Promise.all([
+	loadOrderCounts(env.DB),
+	loadOrders(env.DB, activeStatus),
+]);
+
+const filters = [
+	{ key: null, label: "Todos", count: Object.values(counts).reduce((sum, value) => sum + value, 0) },
+	{ key: "pendientes", label: "Por confirmar", count: counts.pending_whatsapp },
+	{ key: "despachados", label: "Despachados", count: counts.confirmed },
+	{ key: "completados", label: "Completados", count: counts.fulfilled },
+	{ key: "descartados", label: "Descartados", count: counts.cancelled },
+];
+
+const price = (value: number | null) => (value === null ? "Por cotizar" : `$${value.toLocaleString("es-CO")}`);
+const orderNumber = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
+const formattedDate = (value: string) =>
+	new Date(value).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+
+const STATUS_BADGE: Record<OrderStatus, { label: string; variant: string }> = {
+	pending_whatsapp: { label: "Por confirmar", variant: "cms-badge--accent" },
+	confirmed: { label: "Despachado", variant: "cms-badge--ok" },
+	fulfilled: { label: "Completado", variant: "cms-badge--ok" },
+	cancelled: { label: "Descartado", variant: "cms-badge--off" },
+	expired: { label: "Vencido", variant: "cms-badge--off" },
+};
+---
+
+<AdminLayout title="Pedidos" current="orders">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Tienda</p>
+			<h1>Pedidos</h1>
+			<p class="cms-lead">
+				Los pedidos y apartados que hacen los clientes desde la tienda. Cada uno queda
+				identificado con su número de pedido.
+			</p>
+		</div>
+	</header>
+
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+
+	<section class="cms-card">
+		<div class="cms-card__head">
+			<nav class="cms-tabs" aria-label="Filtrar pedidos">
+				{filters.map((item) => (
+					<a
+						href={item.key ? `/admin/pedidos?ver=${item.key}` : "/admin/pedidos"}
+						aria-current={filterParam === item.key || (!filterParam && !item.key) ? "page" : undefined}
+					>
+						{item.label} <span>{item.count}</span>
+					</a>
+				))}
+			</nav>
+		</div>
+
+		{orders.length === 0 ? (
+			<div class="cms-empty">
+				<p>No hay pedidos en este filtro todavía.</p>
+			</div>
+		) : (
+			<ul class="cms-products">
+				{orders.map((order) => (
+					<li class="cms-product cms-product--order">
+						<div class="cms-product__info">
+							<strong class="cms-product__name">{orderNumber(order.id)}</strong>
+							<span class="cms-section-row__meta">
+								<span class:list={["cms-badge", STATUS_BADGE[order.status].variant]}>
+									{STATUS_BADGE[order.status].label}
+								</span>
+								<span>{formattedDate(order.created_at)}</span>
+							</span>
+							<p class="cms-help">
+								{order.customer_name} · {order.customer_phone}
+								{order.city && ` · ${order.city}`}
+								{order.department && `, ${order.department}`}
+							</p>
+							<ul class="cms-order-items">
+								{order.items.map((item) => (
+									<li>
+										{item.quantity}× {item.product_name_es}
+										{item.fulfillment_type === "backorder_request" && " (sin stock, por encargo)"}
+									</li>
+								))}
+							</ul>
+							{order.notes && <p class="cms-help">Nota del cliente: {order.notes}</p>}
+						</div>
+						<div class="cms-product__numbers">
+							<strong>{price(order.total_cop)}</strong>
+							<span>Subtotal {price(order.subtotal_cop)}</span>
+						</div>
+						<div class="cms-section-row__actions">
+							{order.status === "pending_whatsapp" && (
+								<>
+									<form method="post" action={`/api/admin/orders/${order.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="dispatch" />
+										<button type="submit" class="cms-button cms-button--small">Despachar</button>
+									</form>
+									<form method="post" action={`/api/admin/orders/${order.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="discard" />
+										<button type="submit" class="cms-button cms-button--ghost cms-button--small">
+											Descartar
+										</button>
+									</form>
+								</>
+							)}
+							{order.status === "confirmed" && (
+								<>
+									<form method="post" action={`/api/admin/orders/${order.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="complete" />
+										<button type="submit" class="cms-button cms-button--small">Completar despacho</button>
+									</form>
+									<form method="post" action={`/api/admin/orders/${order.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value="discard" />
+										<button type="submit" class="cms-button cms-button--ghost cms-button--small">
+											Descartar
+										</button>
+									</form>
+								</>
+							)}
+						</div>
+					</li>
+				))}
+			</ul>
+		)}
+	</section>
+</AdminLayout>

@@ -74,11 +74,13 @@ a:focus-visible {
 	position: absolute;
 	inset: 0;
 	z-index: -1;
-	background: color-mix(in srgb, var(--color-carbon) 88%, transparent);
-	box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-carbon) 88%, transparent);
+	/* Sin backdrop-filter: aquí volvía a difuminar todo el fondo en cada fotograma de
+	   scroll (el header es sticky y el box-shadow cubre casi toda la pantalla), lo que
+	   se sentía como trabas en equipos con poca memoria o GPU débil. Con más opacidad
+	   el color plano cubre casi igual de bien sin ese costo. */
+	background: color-mix(in srgb, var(--color-carbon) 97%, transparent);
+	box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-carbon) 97%, transparent);
 	clip-path: inset(0 -100vmax);
-	backdrop-filter: blur(14px);
-	-webkit-backdrop-filter: blur(14px);
 	content: "";
 	pointer-events: none;
 }
@@ -1821,6 +1823,267 @@ button:focus-visible {
 	.site-footer p {
 		display: none;
 	}
+}
+
+/* Botón flotante de WhatsApp (WhatsAppFloat.astro), visible en toda la página.
+   Verde reconocible de WhatsApp (no el dorado de la marca) para que se note
+   que es un atajo de contacto, con el mismo tipo de sombra que usa el resto
+   del sitio al resaltar algo. */
+.whatsapp-float {
+	position: fixed;
+	right: 20px;
+	bottom: 20px;
+	z-index: 30;
+	display: grid;
+	width: 58px;
+	height: 58px;
+	place-items: center;
+	border: none;
+	border-radius: 50%;
+	background: #25d366;
+	box-shadow: 0 16px 32px -14px rgb(0 0 0 / 55%);
+	cursor: pointer;
+	transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.whatsapp-float:hover,
+.whatsapp-float:focus-visible {
+	transform: translateY(-3px);
+	box-shadow: 0 20px 38px -14px rgb(0 0 0 / 60%);
+}
+
+.whatsapp-float svg {
+	width: 30px;
+	height: 30px;
+	fill: #11100f;
+}
+
+/* <details>/<summary> nativos: el menú con los dos números funciona sin JS. */
+.whatsapp-float--menu {
+	padding: 0;
+}
+
+.whatsapp-float--menu summary {
+	display: grid;
+	width: 100%;
+	height: 100%;
+	place-items: center;
+	border-radius: 50%;
+	list-style: none;
+}
+
+.whatsapp-float--menu summary::-webkit-details-marker {
+	display: none;
+}
+
+.whatsapp-float__panel {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 12px);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 180px;
+	padding: 8px;
+	background: var(--color-carbon-raised);
+	border: 1px solid var(--color-line);
+	border-radius: 14px;
+	box-shadow: 0 20px 40px -18px rgb(0 0 0 / 60%);
+}
+
+.whatsapp-float__panel a {
+	display: block;
+	padding: 10px 14px;
+	border-radius: 9px;
+	color: var(--color-cream);
+	font-size: 0.9rem;
+	text-decoration: none;
+}
+
+.whatsapp-float__panel a:hover,
+.whatsapp-float__panel a:focus-visible {
+	background: color-mix(in srgb, var(--color-gold) 16%, transparent);
+}
+
+@media (max-width: 640px) {
+	.whatsapp-float {
+		right: 14px;
+		bottom: 14px;
+		width: 52px;
+		height: 52px;
+	}
+}
+
+/* Consulta pública del estado de un pedido (pedido.astro). Página sola, sin header ni
+   secciones de la portada: su propio contenedor angosto centrado. */
+.order-status {
+	width: min(640px, calc(100% - 48px));
+	margin: 0 auto;
+	padding: 56px 0 96px;
+}
+
+.order-status__back {
+	display: inline-block;
+	margin-bottom: 32px;
+	color: var(--color-muted);
+	font-size: 0.85rem;
+}
+
+.order-status__back:hover {
+	color: var(--color-gold-light);
+}
+
+.order-status h1 {
+	font-family: var(--font-display);
+	font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+
+.order-status__lead {
+	margin-top: 10px;
+	color: var(--color-muted);
+}
+
+.order-status__form {
+	display: grid;
+	gap: 16px;
+	margin-top: 32px;
+	padding: 28px;
+	border: 1px solid var(--color-line);
+	border-radius: 16px;
+	background: var(--color-carbon-raised);
+}
+
+.order-status__form label {
+	display: grid;
+	gap: 6px;
+	font-size: 0.85rem;
+	color: var(--color-muted);
+}
+
+.order-status__form input {
+	padding: 12px 14px;
+	border: 1px solid var(--color-line);
+	border-radius: 9px;
+	background: var(--color-carbon);
+	color: var(--color-cream);
+	font: inherit;
+}
+
+.order-status__form button {
+	justify-self: start;
+}
+
+.order-status__alert {
+	margin-top: 24px;
+	padding: 16px 18px;
+	border: 1px solid color-mix(in srgb, #e05a5a 45%, transparent);
+	border-radius: 12px;
+	background: color-mix(in srgb, #e05a5a 12%, transparent);
+	color: var(--color-cream);
+}
+
+.order-status__result {
+	margin-top: 40px;
+	padding: 32px;
+	border: 1px solid var(--color-line);
+	border-radius: 16px;
+	background: var(--color-carbon-raised);
+}
+
+.order-status__result header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.order-status__result h2 {
+	font-family: var(--font-display);
+	font-size: 1.6rem;
+}
+
+.order-status__result h3 {
+	margin-top: 28px;
+	font-size: 0.95rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--color-muted);
+}
+
+.order-status__badge {
+	padding: 6px 14px;
+	border-radius: 999px;
+	font-size: 0.78rem;
+	letter-spacing: 0.04em;
+}
+
+.order-status__badge[data-tone="ok"] {
+	background: color-mix(in srgb, var(--color-gold) 20%, transparent);
+	color: var(--color-gold-light);
+}
+
+.order-status__badge[data-tone="off"] {
+	background: color-mix(in srgb, var(--color-cream) 12%, transparent);
+	color: var(--color-muted);
+}
+
+.order-status__steps {
+	display: flex;
+	gap: 8px;
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.order-status__steps li {
+	flex: 1;
+	padding: 10px 6px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--color-cream) 8%, transparent);
+	color: var(--color-muted);
+	text-align: center;
+	font-size: 0.78rem;
+}
+
+.order-status__steps li[data-done] {
+	background: color-mix(in srgb, var(--color-gold) 22%, transparent);
+	color: var(--color-gold-light);
+}
+
+.order-status__items {
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--color-cream);
+}
+
+.order-status__items li {
+	padding: 8px 0;
+	border-bottom: 1px solid var(--color-line);
+}
+
+.order-status__totals {
+	display: grid;
+	gap: 6px;
+	margin: 16px 0 0;
+}
+
+.order-status__totals div {
+	display: flex;
+	justify-content: space-between;
+	color: var(--color-muted);
+}
+
+.order-status__totals dd {
+	margin: 0;
+	color: var(--color-cream);
+	font-weight: 600;
+}
+
+.order-status__note {
+	margin-top: 8px;
+	color: var(--color-muted);
+	font-size: 0.85rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

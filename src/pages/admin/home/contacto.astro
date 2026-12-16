@@ -81,6 +81,42 @@ const settings = await loadSettings(env.DB);
 				</span>
 			</label>
 			<label>
+				Etiqueta del primer WhatsApp (opcional)
+				<input
+					type="text"
+					name="contact_whatsapp_label"
+					maxlength="40"
+					placeholder="Ventas"
+					value={settings?.contact_whatsapp_label ?? ""}
+				/>
+				<span class="cms-help">Solo se ve si agregas un segundo número. Si lo dejas vacío, se muestra "WhatsApp 1".</span>
+			</label>
+			<label>
+				Segundo WhatsApp (opcional)
+				<input
+					type="tel"
+					name="contact_whatsapp_2"
+					maxlength="20"
+					inputmode="numeric"
+					placeholder="573001234567"
+					value={settings?.contact_whatsapp_2 ?? ""}
+				/>
+				<span class="cms-help">
+					Con los dos números configurados, el botón flotante del sitio deja elegir a cuál escribir.
+				</span>
+			</label>
+			<label>
+				Etiqueta del segundo WhatsApp (opcional)
+				<input
+					type="text"
+					name="contact_whatsapp_label_2"
+					maxlength="40"
+					placeholder="Pedidos"
+					value={settings?.contact_whatsapp_label_2 ?? ""}
+				/>
+				<span class="cms-help">Si lo dejas vacío, se muestra "WhatsApp 2".</span>
+			</label>
+			<label>
 				Correo
 				<input
 					type="email"

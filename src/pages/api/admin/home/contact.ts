@@ -22,7 +22,9 @@ export const POST: APIRoute = async ({ request }) => {
 	await env.DB.prepare(`
 		UPDATE site_settings
 		SET contact_instagram = ?, contact_facebook = ?, contact_tiktok = ?,
-			contact_whatsapp = ?, contact_email = ?, updated_at = CURRENT_TIMESTAMP
+			contact_whatsapp = ?, contact_whatsapp_label = ?,
+			contact_whatsapp_2 = ?, contact_whatsapp_label_2 = ?,
+			contact_email = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = 1
 	`)
 		.bind(
@@ -30,6 +32,9 @@ export const POST: APIRoute = async ({ request }) => {
 			contact.contact_facebook,
 			contact.contact_tiktok,
 			contact.contact_whatsapp,
+			contact.contact_whatsapp_label,
+			contact.contact_whatsapp_2,
+			contact.contact_whatsapp_label_2,
 			contact.contact_email,
 		)
 		.run();

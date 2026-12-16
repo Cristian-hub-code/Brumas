@@ -177,6 +177,7 @@ const PAYMENT_METHODS = [
 			<a class="button button--solid cart__cta" data-done-whatsapp target="_blank" rel="noopener noreferrer" hidden>
 				Confirmar por WhatsApp <span aria-hidden="true">↗</span>
 			</a>
+			<a class="button cart__cta" data-done-track>Consultar el estado de mi pedido</a>
 			<button type="button" class="button cart__back" data-cart-close>Seguir viendo la tienda</button>
 		</div>
 	</div>
@@ -490,6 +491,7 @@ const PAYMENT_METHODS = [
 				link.href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 			}
 			link.hidden = !phone;
+			$<HTMLAnchorElement>("[data-done-track]").href = `/pedido?numero=${number}`;
 			$<HTMLElement>("[data-done-message]").textContent = phone
 				? "Lo recibimos y separamos tus unidades por 24 horas. Para terminar, confírmalo con nosotros por WhatsApp: ahí acordamos el envío y el pago."
 				: "Lo recibimos y separamos tus unidades por 24 horas. Te escribiremos al celular que nos diste para acordar el envío y el pago.";

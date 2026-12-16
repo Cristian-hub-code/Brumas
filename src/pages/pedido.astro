@@ -1,0 +1,163 @@
+---
+// Consulta pública del estado de un pedido, por su número y el teléfono con el que se
+// hizo (lib/orders/queries.ts: findOrderForCustomer exige los dos, para que no baste con
+// adivinar o compartir el número y ver los datos de entrega de otra persona). Distinto del
+// botón de WhatsApp: acá no se escribe a nadie, solo se consulta.
+import { env } from "cloudflare:workers";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import WhatsAppFloat from "../components/WhatsAppFloat.astro";
+import { loadSettings } from "../lib/home/queries";
+import { whatsappContacts } from "../lib/home/contact";
+import { readHexColor, themeStyle } from "../lib/home/theme";
+import { findOrderForCustomer } from "../lib/orders/queries";
+import type { OrderStatus } from "../lib/orders/types";
+
+export const prerender = false;
+
+const settings = await loadSettings(env.DB);
+
+const numero = (Astro.url.searchParams.get("numero") ?? "").trim();
+const telefono = (Astro.url.searchParams.get("telefono") ?? "").trim();
+const searched = numero !== "" || telefono !== "";
+
+const order = searched ? await findOrderForCustomer(env.DB, numero, telefono) : null;
+const notFound = searched && !order;
+
+const STATUS_INFO: Record<OrderStatus, { label: string; description: string; step: number }> = {
+	pending_whatsapp: {
+		label: "Recibido",
+		description: "Recibimos tu pedido y estamos confirmando los detalles contigo por WhatsApp.",
+		step: 1,
+	},
+	confirmed: {
+		label: "Confirmado, en camino",
+		description: "Tu pedido está confirmado y en alistamiento o envío.",
+		step: 2,
+	},
+	fulfilled: {
+		label: "Entregado",
+		description: "Tu pedido ya fue entregado. ¡Gracias por tu compra!",
+		step: 3,
+	},
+	cancelled: {
+		label: "Descartado",
+		description: "Este pedido fue descartado y no sigue en proceso. Si tienes dudas, escríbenos por WhatsApp.",
+		step: -1,
+	},
+	expired: {
+		label: "Vencido",
+		description: "La reserva de este pedido venció sin confirmarse. Si todavía te interesa, haz un pedido nuevo.",
+		step: -1,
+	},
+};
+
+const STEPS = ["Recibido", "Confirmado", "Entregado"];
+
+const PAYMENT_LABELS: Record<string, string> = {
+	transfer: "Transferencia",
+	nequi: "Nequi",
+	daviplata: "Daviplata",
+	cash_on_delivery: "Contra entrega",
+};
+
+const price = (value: number | null) => (value === null ? "Por cotizar" : `$${value.toLocaleString("es-CO")}`);
+const orderNumber = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
+
+const status = order ? STATUS_INFO[order.status] : null;
+---
+
+<BaseLayout
+	title="Consultar mi pedido — Brumas"
+	description="Consulta el estado de tu pedido en Brumas con tu número de pedido y tu teléfono."
+	themeStyle={settings ? themeStyle(settings) : undefined}
+	themeColor={settings ? (readHexColor(settings.theme_background) ?? undefined) : undefined}
+>
+	<main class="order-status">
+		<a class="order-status__back" href="/">← Volver a Brumas</a>
+		<h1>Consultar mi pedido</h1>
+		<p class="order-status__lead">
+			Escribe el número de tu pedido (el que te mostramos al terminar la compra, por
+			ejemplo <strong>#6189CA6B</strong>) y el teléfono con el que lo hiciste.
+		</p>
+
+		<form method="get" class="order-status__form">
+			<label>
+				Número de pedido
+				<input
+					type="text"
+					name="numero"
+					value={numero}
+					placeholder="6189CA6B"
+					maxlength="9"
+					required
+				/>
+			</label>
+			<label>
+				Teléfono
+				<input
+					type="tel"
+					name="telefono"
+					value={telefono}
+					placeholder="3001234567"
+					required
+				/>
+			</label>
+			<button type="submit" class="button button--solid">Consultar</button>
+		</form>
+
+		{notFound && (
+			<p class="order-status__alert" role="alert">
+				No encontramos ningún pedido con esos datos. Revisa el número y el teléfono con el
+				que hiciste el pedido.
+			</p>
+		)}
+
+		{order && status && (
+			<section class="order-status__result">
+				<header>
+					<h2>{orderNumber(order.id)}</h2>
+					<span class="order-status__badge" data-tone={status.step < 0 ? "off" : "ok"}>
+						{status.label}
+					</span>
+				</header>
+				<p>{status.description}</p>
+
+				{status.step > 0 && (
+					<ol class="order-status__steps" aria-label="Progreso del pedido">
+						{STEPS.map((label, index) => (
+							<li data-done={index + 1 <= status.step ? "" : undefined}>{label}</li>
+						))}
+					</ol>
+				)}
+
+				<h3>Productos</h3>
+				<ul class="order-status__items">
+					{order.items.map((item) => (
+						<li>
+							{item.quantity}× {item.product_name_es}
+							{item.fulfillment_type === "backorder_request" && " (sin stock, por encargo)"}
+						</li>
+					))}
+				</ul>
+
+				<dl class="order-status__totals">
+					<div><dt>Subtotal</dt><dd>{price(order.subtotal_cop)}</dd></div>
+					<div><dt>Envío</dt><dd>{price(order.shipping_cop)}</dd></div>
+					<div><dt>Total</dt><dd>{price(order.total_cop)}</dd></div>
+				</dl>
+
+				<h3>Entrega</h3>
+				<p>
+					{order.delivery_address}
+					{order.city && <>, {order.city}</>}
+					{order.department && <>, {order.department}</>}
+				</p>
+				{order.payment_method && (
+					<p class="order-status__note">Pago: {PAYMENT_LABELS[order.payment_method] ?? order.payment_method}</p>
+				)}
+			</section>
+		)}
+	</main>
+
+	{settings && <WhatsAppFloat contacts={whatsappContacts(settings)} />}
+</BaseLayout>

@@ -4,7 +4,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import HomeSection from "../components/HomeSection.astro";
 import { loadSections, loadSettings, sectionAnchor } from "../lib/home/queries";
-import { contactLinks } from "../lib/home/contact";
+import { contactLinks, whatsappContacts } from "../lib/home/contact";
+import WhatsAppFloat from "../components/WhatsAppFloat.astro";
 import { localBusinessJsonLd } from "../lib/home/seo";
 import { readHexColor, themeStyle } from "../lib/home/theme";
 import { loadShopProducts } from "../lib/shop/queries";
@@ -142,7 +143,7 @@ const jsonLd = localBusinessJsonLd(settings, Astro.url);
 	<footer class="site-footer">
 		<a class="site-footer__brand" href="#inicio">BRUMAS</a>
 		{settings.footer_tagline && <p>{settings.footer_tagline}</p>}
-		{footerLinks.length > 0 && (
+		{(footerLinks.length > 0 || products.length > 0) && (
 			<nav class="site-footer__social" aria-label="Redes y contacto">
 				{footerLinks.map((link) => (
 					<a
@@ -153,8 +154,11 @@ const jsonLd = localBusinessJsonLd(settings, Astro.url);
 						{link.label}
 					</a>
 				))}
+				{products.length > 0 && <a href="/pedido">Consultar mi pedido</a>}
 			</nav>
 		)}
 		<span>© {new Date().getFullYear()} BRUMAS</span>
 	</footer>
+
+	<WhatsAppFloat contacts={whatsappContacts(settings)} />
 </BaseLayout>

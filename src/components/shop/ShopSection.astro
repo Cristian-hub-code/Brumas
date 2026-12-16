@@ -154,10 +154,11 @@ function whatsappHref(productName: string): string | null {
 	de verdad: igual que product-card__overlay, se queda en la primera foto sin esto). */}
 <script>
 	if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-		for (const card of document.querySelectorAll<HTMLElement>(".product-card[data-gallery]")) {
-			const photos = card.querySelectorAll<HTMLElement>(".product-card__photo");
-			const dots = card.querySelectorAll<HTMLElement>(".product-card__dot");
-			if (photos.length < 2) continue;
+		for (const media of document.querySelectorAll<HTMLElement>(".product-card__media[data-gallery]")) {
+			const card = media.closest<HTMLElement>(".product-card");
+			const photos = media.querySelectorAll<HTMLElement>(".product-card__photo");
+			const dots = media.querySelectorAll<HTMLElement>(".product-card__dot");
+			if (!card || photos.length < 2) continue;
 
 			let index = 0;
 			let timer: ReturnType<typeof setInterval> | null = null;
