@@ -1,30 +1,40 @@
-async function timingSafeEqual(a: string, b: string): Promise<boolean> {
-	const encoder = new TextEncoder();
-	const [hashA, hashB] = await Promise.all([
-		crypto.subtle.digest("SHA-256", encoder.encode(a)),
-		crypto.subtle.digest("SHA-256", encoder.encode(b)),
-	]);
+import { verifyPassword } from "./password";
 
-	const bytesA = new Uint8Array(hashA);
-	const bytesB = new Uint8Array(hashB);
-	let mismatch = 0;
-	for (let i = 0; i < bytesA.length; i += 1) {
-		mismatch |= bytesA[i] ^ bytesB[i];
-	}
-
-	return mismatch === 0;
+export interface AdminCredentials {
+	id: 1;
+	email: string;
+	password_hash: string;
+	recovery_email: string | null;
+	reset_token_hash: string | null;
+	reset_token_expires_at: string | null;
 }
 
-export async function verifyCredentials(
-	username: string,
-	password: string,
-	expectedUsername: string,
-	expectedPassword: string,
-): Promise<boolean> {
-	const [usernameMatches, passwordMatches] = await Promise.all([
-		timingSafeEqual(username, expectedUsername),
-		timingSafeEqual(password, expectedPassword),
-	]);
+export async function loadCredentials(db: D1Database): Promise<AdminCredentials | null> {
+	return db
+		.prepare("SELECT * FROM admin_credentials WHERE id = 1")
+		.first<AdminCredentials>();
+}
 
-	return usernameMatches && passwordMatches;
+function normalizeEmail(value: string): string {
+	return value.trim().toLowerCase();
+}
+
+export async function verifyLogin(
+	db: D1Database,
+	email: string,
+	password: string,
+): Promise<boolean> {
+	const credentials = await loadCredentials(db);
+	if (!credentials) {
+		return false;
+	}
+
+	if (normalizeEmail(email) !== normalizeEmail(credentials.email)) {
+		// Still runs a hash comparison so a non-matching email doesn't respond
+		// faster than a wrong password would, which would leak which part failed.
+		await verifyPassword(password, credentials.password_hash);
+		return false;
+	}
+
+	return verifyPassword(password, credentials.password_hash);
 }

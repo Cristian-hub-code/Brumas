@@ -1,8 +1,10 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import PasswordField from "../../components/admin/PasswordField.astro";
 import "../../styles/admin.css";
 
 const hasError = Astro.url.searchParams.get("error") === "1";
+const hasPasswordReset = Astro.url.searchParams.get("success") === "password_reset";
 export const prerender = false;
 ---
 
@@ -19,17 +21,20 @@ export const prerender = false;
 				<p class="cms-lead">Entra para editar la página y los productos.</p>
 			</div>
 			{hasError && (
-				<p class="cms-alert cms-alert--error" role="alert">Usuario o contraseña incorrectos.</p>
+				<p class="cms-alert cms-alert--error" role="alert">Correo o contraseña incorrectos.</p>
+			)}
+			{hasPasswordReset && (
+				<p class="cms-alert cms-alert--success" role="status">
+					Contraseña actualizada. Ya puedes entrar con la nueva contraseña.
+				</p>
 			)}
 			<label>
-				Usuario
-				<input type="text" name="username" autocomplete="username" required autofocus />
+				Correo
+				<input type="email" name="email" autocomplete="username" required autofocus />
 			</label>
-			<label>
-				Contraseña
-				<input type="password" name="password" autocomplete="current-password" required />
-			</label>
+			<PasswordField label="Contraseña" name="password" autocomplete="current-password" required />
 			<button type="submit" class="cms-button">Ingresar</button>
+			<a class="cms-help" href="/admin/olvide-contrasena">¿Olvidaste tu contraseña?</a>
 			<a class="cms-help" href="/">← Volver al sitio</a>
 		</form>
 		</div>

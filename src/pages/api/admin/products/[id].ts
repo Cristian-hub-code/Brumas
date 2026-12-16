@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
 import { readLimitedFormData, redirectTo } from "../../../../lib/http";
 import { parseProductForm } from "../../../../lib/products/validate";
+import { deleteStoredImages } from "../../../../lib/media/images";
 
 export const prerender = false;
 
@@ -48,6 +49,65 @@ export const POST: APIRoute = async ({ request, params }) => {
 			.run();
 
 		return redirectTo(`/admin?success=${action === "activate" ? "product_activated" : "product_deactivated"}`);
+	}
+
+	if (action === "restore") {
+		await env.DB.prepare(
+			"UPDATE products SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		)
+			.bind(id)
+			.run();
+
+		return redirectTo("/admin?success=product_restored");
+	}
+
+	if (action === "delete") {
+		if (formData.get("confirm") !== "on") {
+			return redirectTo(`${editPath}?error=confirm_required`);
+		}
+
+		const hasOrders = await env.DB.prepare(
+			"SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1",
+		)
+			.bind(id)
+			.first();
+
+		if (hasOrders) {
+			// No se puede borrar de verdad: order_items todavía apunta a este producto
+			// y perdería su nombre y foto en el historial de pedidos. Se archiva en
+			// vez de eso (ver migrations/0016_product_soft_delete.sql).
+			await env.DB.prepare(
+				"UPDATE products SET is_active = 0, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+			)
+				.bind(id)
+				.run();
+
+			return redirectTo("/admin?success=product_archived");
+		}
+
+		const current = await env.DB.prepare(
+			"SELECT image_url FROM products WHERE id = ?",
+		)
+			.bind(id)
+			.first<{ image_url: string | null }>();
+
+		const gallery = await env.DB.prepare(
+			"SELECT image_url FROM product_images WHERE product_id = ?",
+		)
+			.bind(id)
+			.all<{ image_url: string }>();
+
+		await env.DB.batch([
+			env.DB.prepare("DELETE FROM product_images WHERE product_id = ?").bind(id),
+			env.DB.prepare("DELETE FROM products WHERE id = ?").bind(id),
+		]);
+
+		await deleteStoredImages(env.MEDIA, env.MEDIA_PUBLIC_URL, [
+			current?.image_url ?? null,
+			...gallery.results.map((image) => image.image_url),
+		]);
+
+		return redirectTo("/admin?success=product_deleted");
 	}
 
 	const product = await parseProductForm(formData);

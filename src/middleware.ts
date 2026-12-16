@@ -2,7 +2,14 @@ import { env } from "cloudflare:workers";
 import { defineMiddleware } from "astro/middleware";
 import { hasValidSession } from "./lib/admin/session";
 
-const PUBLIC_ADMIN_PATHS = new Set(["/admin/login", "/api/admin/login"]);
+const PUBLIC_ADMIN_PATHS = new Set([
+	"/admin/login",
+	"/api/admin/login",
+	"/admin/olvide-contrasena",
+	"/api/admin/forgot-password",
+	"/admin/restablecer-contrasena",
+	"/api/admin/reset-password",
+]);
 
 export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;

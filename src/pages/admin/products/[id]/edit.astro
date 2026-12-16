@@ -23,6 +23,12 @@ if (!product) {
 
 const images = await loadProductImages(env.DB, product.id);
 
+const hasOrders = await env.DB.prepare(
+	"SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1",
+)
+	.bind(product.id)
+	.first();
+
 const action = `/api/admin/products/${product.id}`;
 ---
 
@@ -36,6 +42,19 @@ const action = `/api/admin/products/${product.id}`;
 
 	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
 	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	{product.deleted_at && (
+		<div class="cms-alert cms-alert--error" role="alert">
+			<p style="margin: 0">
+				Este producto está eliminado (archivado) y no se vende, aunque tiene pedidos que lo
+				siguen mostrando.
+			</p>
+			<form method="post" action={action} class="cms-inline-form">
+				<input type="hidden" name="_action" value="restore" />
+				<button type="submit" class="cms-link-button">Restaurar</button>
+			</form>
+		</div>
+	)}
 
 	<form method="post" action={action} enctype="multipart/form-data" class="cms-form cms-form--narrow" data-restore>
 		<ProductFields product={product} />
@@ -116,6 +135,33 @@ const action = `/api/admin/products/${product.id}`;
 			<button type="submit" class:list={["cms-button", { "cms-button--ghost": product.is_active }]}>
 				{product.is_active ? "Desactivar" : "Activar"}
 			</button>
+		</form>
+	</section>
+
+	<section class="cms-card cms-card--danger cms-form--narrow" style="margin-top: 2.5rem">
+		<h2>Eliminar producto</h2>
+		{hasOrders ? (
+			<p class="cms-lead">
+				Este producto ya tiene pedidos asociados: no se puede borrar de verdad porque perdería
+				su nombre y foto en el historial de pedidos. Si lo eliminas, queda archivado en la
+				pestaña "Eliminados" de la lista de productos, junto con el pedido donde se usó, y
+				deja de poderse vender.
+			</p>
+		) : (
+			<p class="cms-lead">
+				Borra el producto y sus fotos para siempre. No se puede deshacer. Si solo quieres
+				dejar de venderlo, usa "Desactivar" en vez de esto.
+			</p>
+		)}
+		<form method="post" action={action} class="cms-form">
+			<input type="hidden" name="_action" value="delete" />
+			<label class="cms-check">
+				<input type="checkbox" name="confirm" required />
+				Sí, quiero eliminar este producto
+			</label>
+			<div class="cms-actions">
+				<button type="submit" class="cms-button cms-button--danger">Eliminar producto</button>
+			</div>
 		</form>
 	</section>
 </AdminLayout>

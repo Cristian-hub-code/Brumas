@@ -1,21 +1,16 @@
 import { env } from "cloudflare:workers";
 import type { APIRoute } from "astro";
-import { verifyCredentials } from "../../../lib/admin/credentials";
+import { verifyLogin } from "../../../lib/admin/credentials";
 import { createSessionCookie } from "../../../lib/admin/session";
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request }) => {
 	const formData = await request.formData();
-	const username = String(formData.get("username") ?? "");
+	const email = String(formData.get("email") ?? "");
 	const password = String(formData.get("password") ?? "");
 
-	const isValid = await verifyCredentials(
-		username,
-		password,
-		env.ADMIN_USERNAME,
-		env.ADMIN_PASSWORD,
-	);
+	const isValid = await verifyLogin(env.DB, email, password);
 
 	if (!isValid) {
 		return Response.redirect(

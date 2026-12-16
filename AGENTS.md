@@ -26,9 +26,10 @@ npm install
 npm run db:migrate:local   # aplica migrations/ a la D1 local
 ```
 
-Crea también un `.dev.vars` (ignorado por git) con `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
-y `ADMIN_SESSION_SECRET`. Sin ese archivo no se puede iniciar
-sesión en el panel admin en local. Ver "Secretos y configuración" más abajo.
+Crea también un `.dev.vars` (ignorado por git) con `ADMIN_SESSION_SECRET`,
+`ADMIN_RESEND_API_KEY` y `ADMIN_EMAIL_FROM`. Sin `ADMIN_SESSION_SECRET` no se puede iniciar
+sesión en el panel admin en local; sin las de Resend, "Olvidé mi contraseña" no envía el
+correo. Ver "Acceso al panel" y "Secretos y configuración" más abajo.
 
 ## Git
 
@@ -143,13 +144,14 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
 - **Rutas**: `/admin/login`, `/admin` (lista), `/admin/products/new`,
   `/admin/products/[id]/edit`. API: `/api/admin/login`, `/api/admin/logout`,
   `/api/admin/products` (crear), `/api/admin/products/[id]` (editar, o
-  `_action=deactivate|activate`).
-- **Acceso**: un solo usuario y contraseña, comparados con los secretos `ADMIN_USERNAME` /
-  `ADMIN_PASSWORD`. Al entrar se crea una cookie firmada con HMAC-SHA256
-  (`ADMIN_SESSION_SECRET`), `HttpOnly; Secure; SameSite=Strict`, válida 12 horas. No hay
-  tabla de sesiones: `src/middleware.ts` revisa la cookie en cada petición a `/admin*` y
-  `/api/admin*` (menos las de login) y redirige a `/admin/login` (páginas) o responde `401`
-  (API) si falta o no es válida.
+  `_action=deactivate|activate|delete|restore`), `/api/admin/products/bulk` (mismas
+  acciones sobre varios `ids[]` a la vez, ver más abajo).
+- **Acceso**: un solo usuario y contraseña compartidos, guardados en D1 (ver "Acceso al
+  panel" más abajo) en vez de secretos fijos. Al entrar se crea una cookie firmada con
+  HMAC-SHA256 (`ADMIN_SESSION_SECRET`), `HttpOnly; Secure; SameSite=Strict`, válida 12
+  horas. No hay tabla de sesiones: `src/middleware.ts` revisa la cookie en cada petición a
+  `/admin*` y `/api/admin*` (menos las de login y las de recuperación de contraseña) y
+  redirige a `/admin/login` (páginas) o responde `401` (API) si falta o no es válida.
 - **Fotos**: se suben con `multipart/form-data` al mismo endpoint de crear o editar y se
   guardan en el bucket R2 `MEDIA` (`bruma-media`) con la llave `products/<uuid>.<ext>`.
   `products.image_url` es `MEDIA_PUBLIC_URL` (`/media` en `wrangler.jsonc`) más la llave, y
@@ -172,9 +174,24 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   rotando solo con mouse de verdad (`@media (hover: hover) and (pointer: fine)`, igual
   que `product-card__overlay`): sin JS o en touch se queda en la portada, sin romper
   nada.
-- **Eliminar un producto en realidad lo desactiva** (`is_active = 0`). Nunca se borra,
-  porque `order_items.product_id` no tiene `ON DELETE` y los pedidos viejos deben seguir
-  apuntando a él. `orders.ts` ya solo consulta `is_active = 1`.
+- **Eliminar un producto** (`migrations/0016_product_soft_delete.sql`, columna
+  `products.deleted_at`): si el producto *no* aparece en ningún `order_items`, se borra de
+  verdad (fila + `product_images` + fotos en R2). Si *sí* tiene pedidos, no se puede borrar
+  sin romper el historial (`order_items.product_id` no tiene `ON DELETE`), así que en vez de
+  bloquear la acción o perder el pedido, se archiva: `is_active = 0` y `deleted_at =
+  CURRENT_TIMESTAMP`. `loadDeletedProducts()` (`lib/products/queries.ts`) arma esa lista con
+  un `JOIN` a `order_items`/`orders`, y `/admin?ver=eliminados` la muestra con el o los
+  pedidos donde se usó (número + cliente) y un botón "Restaurar" (`_action=restore`, limpia
+  `deleted_at` pero deja `is_active = 0`: queda igual que un producto desactivado normal,
+  hay que reactivarlo aparte si se quiere volver a vender). `orders.ts` sigue consultando
+  solo `is_active = 1`, así que un producto archivado nunca aparece en la tienda.
+- **Acciones masivas** (`/api/admin/products/bulk`, `_action=activate|deactivate|delete`
+  sobre `ids[]`): igual que la individual, `delete` separa los productos con pedidos (se
+  archivan) de los que no (se borran de verdad) y redirige con `?success=bulk_delete&count=
+  <borrados>&archived=<archivados>`. La barra de acciones masivas en `/admin` (`[data-bulk-
+  bar]`) está `hidden` por defecto y el script de `index.astro` solo la muestra cuando se
+  marca al menos una casilla `.cms-product__select` (o "Seleccionar todos"); sin JS no hay
+  forma de usarla (las acciones individuales por fila sí siguen funcionando sin JS).
 - Igual que `orders.ts`, los endpoints de productos rechazan peticiones grandes por
   `Content-Length` antes de leer el cuerpo.
 - **Diseño**: las páginas de productos y el login usan el mismo diseño que /admin/home
@@ -183,6 +200,39 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   filtra con `?ver=activos|pocas|inactivos` (pocas = 5 unidades o menos), y la búsqueda solo
   funciona con JS. Los mensajes de éxito (`?success=product_*`) están en
   `lib/products/messages.ts`.
+
+## Acceso al panel (correo y contraseña)
+
+Antes el usuario/contraseña del admin eran los secretos fijos `ADMIN_USERNAME`/
+`ADMIN_PASSWORD`. Ahora viven en D1 (`migrations/0015_admin_credentials.sql`, tabla
+`admin_credentials`, una sola fila `id = 1`): así se pueden cambiar desde el panel y se
+puede restablecer la contraseña por correo sin tocar secretos de Cloudflare.
+
+- **Hash de contraseña**: PBKDF2-SHA256 vía Web Crypto, 100 000 iteraciones
+  (`lib/admin/password.ts`), formato `pbkdf2$<iteraciones>$<salt b64>$<hash b64>`.
+  `verifyLogin()` (`lib/admin/credentials.ts`) siempre calcula el hash aunque el correo no
+  coincida, para no filtrar por tiempo de respuesta si el correo existe o no.
+- **Cambiar correo/contraseña** (`/admin/cuenta`, `/api/admin/account.ts`): pide la
+  contraseña actual para confirmar cualquier cambio. El correo de recuperación es opcional;
+  si no se llena, el restablecimiento usa el mismo correo de acceso.
+- **Olvidé mi contraseña** (`/admin/olvide-contrasena` → `/api/admin/forgot-password.ts`):
+  siempre responde el mismo mensaje genérico, coincida o no el correo, para no dejar
+  adivinar si existe la cuenta. Si coincide, genera un token de 32 bytes, guarda solo su
+  hash SHA-256 con vencimiento de 30 minutos (`lib/admin/reset.ts`) y envía el enlace por
+  correo (`lib/admin/email.ts`, API de Resend) al correo de recuperación (o al de acceso si
+  no hay otro). `/admin/restablecer-contrasena` → `/api/admin/reset-password.ts` valida el
+  token con comparación a tiempo constante, exige mínimo 8 caracteres y que coincida con
+  "confirmar contraseña", y limpia el token al usarlo (uno solo vigente a la vez: pedir un
+  enlace nuevo invalida el anterior).
+- **Resend en modo de prueba**: sin un dominio propio verificado en resend.com/domains, el
+  remitente de pruebas `onboarding@resend.dev` **solo entrega al correo con el que se creó
+  la cuenta de Resend** (hoy `ruacristian68@gmail.com`); a cualquier otro destino Resend
+  responde 403 sin avisar en la interfaz. Por eso el correo de recuperación debe seguir
+  siendo ese mientras no haya dominio propio verificado.
+- **"Ojito" para ver la contraseña**: `components/admin/PasswordField.astro` agrega un
+  botón que alterna `type="password"`/`"text"`, usado en login, cuenta y restablecer
+  contraseña. El botón nace `hidden` y el propio script del componente lo muestra: sin JS
+  el campo se queda en `password`, como antes.
 
 ## Pedidos (/admin/pedidos)
 
@@ -410,9 +460,11 @@ que las use.
 
 ## Secretos y configuración
 
-En local, pon `ADMIN_USERNAME`, `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` en
+En local, pon `ADMIN_SESSION_SECRET`, `ADMIN_RESEND_API_KEY` y `ADMIN_EMAIL_FROM` en
 `.dev.vars` (no se sube a git). Sirve cualquier valor de
-prueba; Wrangler simula R2 y D1 en local.
+prueba; Wrangler simula R2 y D1 en local. El usuario/contraseña del panel ya no son
+secretos: viven en D1 (tabla `admin_credentials`, ver "Acceso al panel") y se cambian desde
+`/admin/cuenta`.
 
 Para producción, crea el bucket, define los secretos reales y aplica las migraciones en la
 D1 remota (antes hay que reemplazar el `database_id` de ejemplo en `wrangler.jsonc` por el
@@ -420,9 +472,9 @@ de la base real):
 
 ```sh
 wrangler r2 bucket create bruma-media
-wrangler secret put ADMIN_USERNAME
-wrangler secret put ADMIN_PASSWORD
 wrangler secret put ADMIN_SESSION_SECRET
+wrangler secret put ADMIN_RESEND_API_KEY
+wrangler secret put ADMIN_EMAIL_FROM
 npm run db:migrate:remote
 ```
 

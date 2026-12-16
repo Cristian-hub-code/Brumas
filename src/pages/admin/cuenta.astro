@@ -1,0 +1,92 @@
+---
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PasswordField from "../../components/admin/PasswordField.astro";
+import { accountError, accountSuccess } from "../../lib/admin/messages";
+import { loadCredentials } from "../../lib/admin/credentials";
+
+export const prerender = false;
+
+const error = accountError(Astro.url);
+const success = accountSuccess(Astro.url);
+const credentials = await loadCredentials(env.DB);
+---
+
+<AdminLayout title="Acceso" current="account">
+	<header class="cms-page-head">
+		<div>
+			<p class="cms-kicker">Cuenta</p>
+			<h1>Acceso al panel</h1>
+			<p class="cms-lead">
+				Esta cuenta es compartida: cualquiera que tenga el correo y la contraseña puede entrar.
+				Cambiarla aquí la cambia para todos.
+			</p>
+		</div>
+	</header>
+
+	{error && <p class="cms-alert cms-alert--error" role="alert">{error}</p>}
+	{success && <p class="cms-alert cms-alert--success" role="status">{success}</p>}
+
+	<form method="post" action="/api/admin/account" class="cms-form" data-restore>
+		<fieldset>
+			<legend>Datos de acceso</legend>
+			<label>
+				Correo con el que se entra
+				<input
+					type="email"
+					name="email"
+					maxlength="150"
+					required
+					value={credentials?.email ?? ""}
+				/>
+			</label>
+			<label>
+				Correo de recuperación (opcional)
+				<input
+					type="email"
+					name="recovery_email"
+					maxlength="150"
+					placeholder="Déjalo vacío para usar el correo de acceso"
+					value={credentials?.recovery_email ?? ""}
+				/>
+				<span class="cms-help">
+					Si se te olvida también el correo de acceso, el enlace para restablecer la contraseña
+					llega aquí en vez de al de arriba.
+				</span>
+			</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Cambiar contraseña (opcional)</legend>
+			<PasswordField
+				label="Nueva contraseña"
+				name="new_password"
+				autocomplete="new-password"
+				minlength={8}
+				placeholder="Déjalo vacío para no cambiarla"
+			/>
+			<PasswordField
+				label="Confirmar nueva contraseña"
+				name="confirm_password"
+				autocomplete="new-password"
+				minlength={8}
+			/>
+			<p class="cms-help">Mínimo 8 caracteres.</p>
+		</fieldset>
+
+		<fieldset>
+			<legend>Confirmar</legend>
+			<PasswordField
+				label="Contraseña actual"
+				name="current_password"
+				autocomplete="current-password"
+				required
+			/>
+			<p class="cms-help">Por seguridad, pedimos la contraseña actual para guardar cualquier cambio aquí.</p>
+		</fieldset>
+
+		<div class="cms-actions cms-actions--sticky">
+			<button type="submit" class="cms-button">Guardar</button>
+		</div>
+	</form>
+</AdminLayout>

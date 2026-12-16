@@ -2,6 +2,7 @@
 import { env } from "cloudflare:workers";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { productFormError, productFormSuccess } from "../../lib/products/messages";
+import { loadDeletedProducts } from "../../lib/products/queries";
 import type { ProductRecord } from "../../lib/products/types";
 
 export const prerender = false;
@@ -9,13 +10,45 @@ export const prerender = false;
 // Con estas unidades o menos, el producto se marca como "Pocas unidades".
 const LOW_STOCK = 5;
 
-const success = productFormSuccess(Astro.url);
+const bulkAction = Astro.url.searchParams.get("success");
+const bulkCount = Number(Astro.url.searchParams.get("count") ?? 0);
+const bulkArchived = Number(Astro.url.searchParams.get("archived") ?? 0);
+
+function bulkMessage(): string | null {
+	if (bulkAction === "bulk_activate") {
+		return `${bulkCount} ${bulkCount === 1 ? "producto activado" : "productos activados"}.`;
+	}
+	if (bulkAction === "bulk_deactivate") {
+		return `${bulkCount} ${bulkCount === 1 ? "producto desactivado" : "productos desactivados"}.`;
+	}
+	if (bulkAction === "bulk_delete") {
+		let message = `${bulkCount} ${bulkCount === 1 ? "producto eliminado" : "productos eliminados"}.`;
+		if (bulkArchived > 0) {
+			message += ` ${bulkArchived} ${bulkArchived === 1 ? "ya tenía" : "ya tenían"} pedidos asociados, así que ${bulkArchived === 1 ? "quedó" : "quedaron"} en "Eliminados" en vez de borrarse del todo.`;
+		}
+		return message;
+	}
+	return null;
+}
+
+const success = bulkMessage() ?? productFormSuccess(Astro.url);
 const error = productFormError(Astro.url);
 const filter = Astro.url.searchParams.get("ver");
+
 const result = await env.DB.prepare(
-	"SELECT * FROM products ORDER BY is_active DESC, created_at DESC",
+	"SELECT * FROM products WHERE deleted_at IS NULL ORDER BY is_active DESC, created_at DESC",
 ).all<ProductRecord>();
 const all = result.results;
+
+const deletedProducts = filter === "eliminados" ? await loadDeletedProducts(env.DB) : [];
+const deletedCount =
+	filter === "eliminados"
+		? deletedProducts.length
+		: (
+				await env.DB.prepare("SELECT COUNT(*) AS count FROM products WHERE deleted_at IS NOT NULL").first<{
+					count: number;
+				}>()
+			)?.count ?? 0;
 
 const counts = {
 	total: all.length,
@@ -36,9 +69,13 @@ const filters = [
 	{ key: "activos", label: "Activos", count: counts.active },
 	{ key: "pocas", label: "Pocas o agotados", count: counts.low },
 	{ key: "inactivos", label: "Inactivos", count: counts.inactive },
+	{ key: "eliminados", label: "Eliminados", count: deletedCount },
 ];
 
 const price = (value: number) => `$${value.toLocaleString("es-CO")}`;
+const orderNumber = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
+const formattedDate = (value: string) =>
+	new Date(value).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
 ---
 
 <AdminLayout title="Productos" current="products">
@@ -78,66 +115,148 @@ const price = (value: number) => `$${value.toLocaleString("es-CO")}`;
 					</a>
 				))}
 			</nav>
-			<label class="cms-search" hidden data-search>
-				<span class="cms-visually-hidden">Buscar producto</span>
-				<input type="search" placeholder="Buscar por nombre…" />
-			</label>
+			{filter !== "eliminados" && (
+				<label class="cms-search" hidden data-search>
+					<span class="cms-visually-hidden">Buscar producto</span>
+					<input type="search" placeholder="Buscar por nombre…" />
+				</label>
+			)}
 		</div>
 
-		{products.length === 0 ? (
-			<div class="cms-empty">
-				<p>{all.length === 0 ? "Todavía no hay productos." : "No hay productos en este filtro."}</p>
-				{all.length === 0 && <a class="cms-button" href="/admin/products/new">Crear el primero</a>}
-			</div>
-		) : (
-			<ul class="cms-products">
-				{products.map((product) => (
-					<li
-						class:list={["cms-product", { "cms-product--inactive": !product.is_active }]}
-						data-name={`${product.name_es} ${product.name_en} ${product.slug}`.toLowerCase()}
-					>
-						<span class="cms-product__photo">
-							{product.image_url ? (
-								<img src={product.image_url} alt="" width="64" height="64" loading="lazy" />
-							) : (
-								<span aria-hidden="true">◈</span>
-							)}
-						</span>
-						<div class="cms-product__info">
-							<a class="cms-product__name" href={`/admin/products/${product.id}/edit`}>
-								{product.name_es}
-							</a>
-							<span class="cms-section-row__meta">
-								{product.is_active ? (
-									<span class="cms-badge cms-badge--ok">Activo</span>
+		{filter === "eliminados" ? (
+			deletedProducts.length === 0 ? (
+				<div class="cms-empty">
+					<p>No hay productos eliminados.</p>
+				</div>
+			) : (
+				<ul class="cms-products">
+					{deletedProducts.map((product) => (
+						<li class="cms-product cms-product--inactive">
+							<span class="cms-product__photo">
+								{product.image_url ? (
+									<img src={product.image_url} alt="" width="64" height="64" loading="lazy" />
 								) : (
-									<span class="cms-badge cms-badge--off">Inactivo</span>
+									<span aria-hidden="true">◈</span>
 								)}
-								{!!product.is_active && product.stock_quantity === 0 && (
-									<span class="cms-badge cms-badge--off">Agotado</span>
-								)}
-								{!!product.is_active && product.stock_quantity > 0 && product.stock_quantity <= LOW_STOCK && (
-									<span class="cms-badge cms-badge--accent">Pocas unidades</span>
-								)}
-								{!product.image_url && <span class="cms-badge">Sin foto</span>}
 							</span>
+							<div class="cms-product__info">
+								<span class="cms-product__name">{product.name_es}</span>
+								<span class="cms-section-row__meta">
+									<span class="cms-badge cms-badge--off">
+										Eliminado el {formattedDate(product.deleted_at!)}
+									</span>
+								</span>
+								{product.orders.length > 0 && (
+									<ul class="cms-order-items">
+										{product.orders.map((order) => (
+											<li>Pedido {orderNumber(order.order_id)} — {order.customer_name}</li>
+										))}
+									</ul>
+								)}
+							</div>
+							<div class="cms-product__numbers">
+								<strong>{price(product.price_cop)}</strong>
+							</div>
+							<div class="cms-section-row__actions">
+								<form method="post" action={`/api/admin/products/${product.id}`} class="cms-inline-form">
+									<input type="hidden" name="_action" value="restore" />
+									<button type="submit" class="cms-button cms-button--ghost cms-button--small">Restaurar</button>
+								</form>
+							</div>
+						</li>
+					))}
+				</ul>
+			)
+		) : (
+			<>
+				{products.length > 0 && (
+					<form method="post" action="/api/admin/products/bulk" id="bulk-form" class="cms-bulk-bar" hidden data-bulk-bar>
+						<label class="cms-check">
+							<input type="checkbox" data-select-all />
+							Seleccionar todos
+						</label>
+						<label class="cms-check">
+							<input type="checkbox" name="confirm" form="bulk-form" />
+							Confirmo eliminar los seleccionados
+						</label>
+						<div class="cms-bulk-bar__actions">
+							<button type="submit" name="_action" value="activate" class="cms-button cms-button--ghost cms-button--small">
+								Activar seleccionados
+							</button>
+							<button type="submit" name="_action" value="deactivate" class="cms-button cms-button--ghost cms-button--small">
+								Desactivar seleccionados
+							</button>
+							<button type="submit" name="_action" value="delete" class="cms-button cms-button--danger cms-button--small">
+								Eliminar seleccionados
+							</button>
 						</div>
-						<div class="cms-product__numbers">
-							<strong>{price(product.price_cop)}</strong>
-							<span>{product.stock_quantity} {product.stock_quantity === 1 ? "unidad" : "unidades"}</span>
-						</div>
-						<div class="cms-section-row__actions">
-							<form method="post" action={`/api/admin/products/${product.id}`} class="cms-inline-form">
-								<input type="hidden" name="_action" value={product.is_active ? "deactivate" : "activate"} />
-								<button type="submit" class="cms-button cms-button--ghost cms-button--small">
-									{product.is_active ? "Desactivar" : "Activar"}
-								</button>
-							</form>
-							<a class="cms-button cms-button--small" href={`/admin/products/${product.id}/edit`}>Editar</a>
-						</div>
-					</li>
-				))}
-			</ul>
+					</form>
+				)}
+
+				{products.length === 0 ? (
+					<div class="cms-empty">
+						<p>{all.length === 0 ? "Todavía no hay productos." : "No hay productos en este filtro."}</p>
+						{all.length === 0 && <a class="cms-button" href="/admin/products/new">Crear el primero</a>}
+					</div>
+				) : (
+					<ul class="cms-products">
+						{products.map((product) => (
+							<li
+								class:list={["cms-product", { "cms-product--inactive": !product.is_active }]}
+								data-name={`${product.name_es} ${product.name_en} ${product.slug}`.toLowerCase()}
+							>
+								<input
+									type="checkbox"
+									name="ids"
+									value={product.id}
+									form="bulk-form"
+									class="cms-product__select"
+									aria-label={`Seleccionar ${product.name_es}`}
+								/>
+								<span class="cms-product__photo">
+									{product.image_url ? (
+										<img src={product.image_url} alt="" width="64" height="64" loading="lazy" />
+									) : (
+										<span aria-hidden="true">◈</span>
+									)}
+								</span>
+								<div class="cms-product__info">
+									<a class="cms-product__name" href={`/admin/products/${product.id}/edit`}>
+										{product.name_es}
+									</a>
+									<span class="cms-section-row__meta">
+										{product.is_active ? (
+											<span class="cms-badge cms-badge--ok">Activo</span>
+										) : (
+											<span class="cms-badge cms-badge--off">Inactivo</span>
+										)}
+										{!!product.is_active && product.stock_quantity === 0 && (
+											<span class="cms-badge cms-badge--off">Agotado</span>
+										)}
+										{!!product.is_active && product.stock_quantity > 0 && product.stock_quantity <= LOW_STOCK && (
+											<span class="cms-badge cms-badge--accent">Pocas unidades</span>
+										)}
+										{!product.image_url && <span class="cms-badge">Sin foto</span>}
+									</span>
+								</div>
+								<div class="cms-product__numbers">
+									<strong>{price(product.price_cop)}</strong>
+									<span>{product.stock_quantity} {product.stock_quantity === 1 ? "unidad" : "unidades"}</span>
+								</div>
+								<div class="cms-section-row__actions">
+									<form method="post" action={`/api/admin/products/${product.id}`} class="cms-inline-form">
+										<input type="hidden" name="_action" value={product.is_active ? "deactivate" : "activate"} />
+										<button type="submit" class="cms-button cms-button--ghost cms-button--small">
+											{product.is_active ? "Desactivar" : "Activar"}
+										</button>
+									</form>
+									<a class="cms-button cms-button--small" href={`/admin/products/${product.id}/edit`}>Editar</a>
+								</div>
+							</li>
+						))}
+					</ul>
+				)}
+			</>
 		)}
 		<p class="cms-help" hidden data-search-empty>Ningún producto coincide con la búsqueda.</p>
 	</section>
@@ -145,6 +264,26 @@ const price = (value: number) => `$${value.toLocaleString("es-CO")}`;
 
 <script>
 	// Búsqueda instantánea en la lista (solo con JS; sin JS quedan los filtros).
+	// Bloque de acciones masivas: solo con JS, y solo se ve con algo seleccionado
+	// (sin JS no hay forma de marcar varios a la vez, así que no tendría sentido mostrarlo).
+	const bulkBar = document.querySelector<HTMLElement>("[data-bulk-bar]");
+	const selectAll = document.querySelector<HTMLInputElement>("[data-select-all]");
+	const checkboxes = Array.from(document.querySelectorAll<HTMLInputElement>(".cms-product__select"));
+	if (bulkBar && checkboxes.length > 0) {
+		const updateBulkBar = () => {
+			bulkBar.hidden = !checkboxes.some((checkbox) => checkbox.checked);
+		};
+		for (const checkbox of checkboxes) {
+			checkbox.addEventListener("change", updateBulkBar);
+		}
+		if (selectAll) {
+			selectAll.addEventListener("change", () => {
+				for (const checkbox of checkboxes) checkbox.checked = selectAll.checked;
+				updateBulkBar();
+			});
+		}
+	}
+
 	const box = document.querySelector<HTMLElement>("[data-search]");
 	const input = box?.querySelector("input");
 	const empty = document.querySelector<HTMLElement>("[data-search-empty]");
