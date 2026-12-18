@@ -787,18 +787,77 @@ button:focus-visible {
 	text-align: center;
 }
 
+/* Carrusel de 2 filas: con pocos productos cabe todo en una vista; con muchos,
+   se desplaza horizontalmente en vez de crecer hacia abajo sin fin. Las
+   flechas son una mejora progresiva (nacen hidden, igual que product-card__add):
+   sin JS el carrusel sigue siendo desplazable a mano (overflow-x nativo). */
+.shop-carousel {
+	position: relative;
+	margin: 24px 0 0;
+}
+
 .shop-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+	grid-auto-flow: column;
+	grid-template-rows: repeat(2, 1fr);
+	grid-auto-columns: min(320px, 78vw);
 	gap: 28px;
-	margin: 24px 0 0;
-	padding: 0;
+	margin: 0;
+	padding: 4px 4px 14px;
 	list-style: none;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x proximity;
+	scroll-padding-left: 4px;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.shop-grid::-webkit-scrollbar {
+	display: none;
+}
+
+.shop-carousel__arrow {
+	position: absolute;
+	top: 50%;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	border: none;
+	border-radius: 50%;
+	background: var(--color-gold);
+	color: var(--color-carbon);
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+	cursor: pointer;
+	transform: translateY(-50%);
+	transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.shop-carousel__arrow--prev {
+	left: -22px;
+}
+
+.shop-carousel__arrow--next {
+	right: -22px;
+}
+
+.shop-carousel__arrow:hover {
+	background: var(--color-gold-light);
+	transform: translateY(-50%) scale(1.08);
+	box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.shop-carousel__arrow[data-disabled] {
+	opacity: 0.35;
+	pointer-events: none;
 }
 
 .product-card {
 	display: flex;
 	flex-direction: column;
+	scroll-snap-align: start;
 	border: 1px solid transparent;
 	/* Truco de "borde con gradiente" sin pseudo-elemento ni marcado extra: dos
 	   fondos, uno recortado al relleno y otro al borde. En reposo el de borde
@@ -1035,9 +1094,12 @@ button:focus-visible {
 	text-align: center;
 }
 
-/* Un solo producto: tarjeta destacada a lo ancho, foto a un lado y texto al otro. */
+/* Un solo producto: tarjeta destacada a lo ancho, foto a un lado y texto al otro
+   (sin carrusel: una sola fila que ocupa todo el ancho). */
 .shop-grid:has(> .product-card:only-child) {
-	grid-template-columns: 1fr;
+	grid-template-rows: 1fr;
+	grid-auto-columns: 100%;
+	overflow-x: hidden;
 }
 
 .product-card:only-child {
@@ -1578,8 +1640,17 @@ button:focus-visible {
 	}
 
 	.shop-grid {
-		gap: 20px;
+		grid-auto-columns: min(260px, 72vw);
+		gap: 16px;
+		padding: 4px 4px 10px;
+	}
+
+	.shop-carousel {
 		margin-top: 36px;
+	}
+
+	.shop-carousel__arrow {
+		display: none;
 	}
 
 	.shop__assurances {

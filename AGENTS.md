@@ -85,12 +85,12 @@ src/
     products/          Productos: types.ts, validate.ts, messages.ts (errores del formulario)
     home/              Página de inicio editable: types, validate, queries, video, messages,
                        theme (colores y fuentes), contact (redes del pie)
-    media/images.ts    Fotos en R2: validación (tipo y firma), guardar y borrar
+    media/images.ts    Fotos en el namespace KV MEDIA: validación (tipo y firma), guardar y borrar
     shop/queries.ts    Productos activos para la tienda, formato de precio y estado de stock
   pages/            Rutas (enrutamiento por archivos)
     api/               Endpoints (orders.ts, admin/*)
     admin/             Panel admin (login, productos, home/ = página de inicio)
-    media/             Entrega las fotos (products/ y home/) desde el bucket R2 MEDIA
+    media/             Entrega las fotos (products/ y home/) desde el namespace KV MEDIA
   styles/           CSS global del sitio (global.css) y del panel admin (admin.css)
   middleware.ts     Protege /admin* y /api/admin* (cookie de sesión admin)
   env.d.ts          Tipos de los secretos que `wrangler types` no genera (ADMIN_*)
@@ -102,7 +102,7 @@ public/             Archivos estáticos tal cual
                       y recortes de su ilustración de montañas (portada)
 ```
 
-Las fotos de productos (subidas desde el panel admin) van al bucket R2 `MEDIA`, nunca a
+Las fotos de productos (subidas desde el panel admin) van al namespace KV `MEDIA`, nunca a
 `public/`. La única excepción es `public/images/proceso-cultivo/`: fotos fijas del proceso de
 cultivo para el contenido del sitio, que se copian directo a la carpeta (ver el README que hay
 adentro) porque no pertenecen a ningún producto. Las usan las secciones de la historia "del
@@ -153,15 +153,20 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   `/admin*` y `/api/admin*` (menos las de login y las de recuperación de contraseña) y
   redirige a `/admin/login` (páginas) o responde `401` (API) si falta o no es válida.
 - **Fotos**: se suben con `multipart/form-data` al mismo endpoint de crear o editar y se
-  guardan en el bucket R2 `MEDIA` (`bruma-media`) con la llave `products/<uuid>.<ext>`.
+  guardan en el namespace KV `MEDIA` (`bruma-media`) con la llave `products/<uuid>.<ext>`
+  (el content-type va en los metadatos de la entrada KV, no hay `httpMetadata` como en R2).
   `products.image_url` es `MEDIA_PUBLIC_URL` (`/media` en `wrangler.jsonc`) más la llave, y
-  `src/pages/media/[...key].ts` entrega el archivo desde R2. Así las fotos se ven también en
-  local y el bucket nunca tiene que ser público. Esa ruta solo entrega llaves con la forma
-  `(products|home)/<uuid>.(png|jpg|webp)`.
+  `src/pages/media/[...key].ts` entrega el archivo desde KV. Así las fotos se ven también en
+  local y el namespace nunca tiene que ser público. Esa ruta solo entrega llaves con la forma
+  `(products|home)/<uuid>.(png|jpg|webp)`. Se usa KV y no R2 porque R2 exige tarjeta de pago
+  registrada para activarlo (aunque el uso se quede en su capa gratuita) y este proyecto
+  necesita quedar 100% gratis sin tarjeta; KV no la pide y cabe de sobra (fotos de hasta 5MB,
+  límite de KV de 25MB por valor y 1GB de almacenamiento gratis). Ver "Secretos y
+  configuración" para el porqué completo.
 - **Validación de fotos**: `lib/products/validate.ts` revisa el tipo MIME declarado *y* los
   primeros bytes del archivo (firma PNG/JPEG/WEBP). Un archivo que no es imagen se rechaza
   aunque diga serlo. No quites la revisión de firma.
-- Al reemplazar la foto de un producto se borra la anterior de R2
+- Al reemplazar la foto de un producto se borra la anterior de KV
   (`src/pages/api/admin/products/[id].ts`) para no acumular fotos viejas.
 - **Galería de fotos** (`migrations/0012_product_images.sql`): además de la foto de
   portada (`products.image_url`), cada producto puede tener fotos extra sin límite en
@@ -176,7 +181,7 @@ JavaScript (los scripts `FormRestore` y `AdminEnhance` solo mejoran la experienc
   nada.
 - **Eliminar un producto** (`migrations/0016_product_soft_delete.sql`, columna
   `products.deleted_at`): si el producto *no* aparece en ningún `order_items`, se borra de
-  verdad (fila + `product_images` + fotos en R2). Si *sí* tiene pedidos, no se puede borrar
+  verdad (fila + `product_images` + fotos en KV). Si *sí* tiene pedidos, no se puede borrar
   sin romper el historial (`order_items.product_id` no tiene `ON DELETE`), así que en vez de
   bloquear la acción o perder el pedido, se archiva: `is_active = 0` y `deleted_at =
   CURRENT_TIMESTAMP`. `loadDeletedProducts()` (`lib/products/queries.ts`) arma esa lista con
@@ -294,13 +299,13 @@ escribir textos fijos ahí: agrega una columna y su campo en el panel.
 - **Menú y anclas**: una sección con `nav_label` aparece en el menú del encabezado. El ancla es
   `#seccion-<primeros 8 caracteres del id>`. El botón de la portada y el del encabezado llevan
   a la primera sección visible.
-- **Fotos**: van a R2 con la llave `home/<uuid>.<ext>`, con la misma revisión de firma que las
-  de productos (`lib/media/images.ts`). Al reemplazar o quitar una foto, o al eliminar una
-  sección o una foto de galería, se borra también el archivo de R2.
+- **Fotos**: van al namespace KV `MEDIA` con la llave `home/<uuid>.<ext>`, con la misma revisión
+  de firma que las de productos (`lib/media/images.ts`). Al reemplazar o quitar una foto, o al
+  eliminar una sección o una foto de galería, se borra también la entrada en KV.
 - **Historia del origen** (`migrations/0007_home_origin_story.sql`): siembra las secciones 2 a 6
   (origen `story`, cultivo, cosecha y secado `image_text`, y una `gallery` de 6 fotos) y pone
   una foto en la portada si no tenía. Sus `image_url` apuntan a `/images/proceso-cultivo/...`
-  en `public/`, no a R2: al reemplazarlas o quitarlas desde el panel el archivo estático no se
+  en `public/`, no a KV: al reemplazarlas o quitarlas desde el panel el archivo estático no se
   borra (`deleteStoredImages` ignora las URLs fuera de `/media`), y al duplicar se comparte la
   misma URL. Los textos son de ejemplo y no están confirmados con la finca (salvo las
   variedades Castillo y Cenicafé 1, que salen de las bolsas); se corrigen desde el panel.
@@ -317,7 +322,7 @@ escribir textos fijos ahí: agrega una columna y su campo en el panel.
 - Eliminar una sección sí la borra de verdad (pide marcar una casilla). Para dejar de mostrarla
   sin perderla está "Ocultar".
 - **Duplicar** (`_action=duplicate`): la copia queda oculta al final, sin `nav_label`. Sus fotos
-  se copian a llaves nuevas de R2 (`copyStoredImage`), así borrar una copia no rompe la otra.
+  se copian a llaves nuevas en KV (`copyStoredImage`), así borrar una copia no rompe la otra.
 - **Apariencia** (`/admin/home/apariencia`, `migrations/0006_site_theme_contact.sql`): colores
   de fondo, acento y texto, y fuente de títulos y de texto. También hay combinaciones listas
   (`THEME_PRESETS`). `lib/home/theme.ts` solo acepta colores `^#[0-9a-f]{6}$` y fuentes de la
@@ -462,20 +467,42 @@ que las use.
 
 En local, pon `ADMIN_SESSION_SECRET`, `ADMIN_RESEND_API_KEY` y `ADMIN_EMAIL_FROM` en
 `.dev.vars` (no se sube a git). Sirve cualquier valor de
-prueba; Wrangler simula R2 y D1 en local. El usuario/contraseña del panel ya no son
+prueba; Wrangler simula KV y D1 en local. El usuario/contraseña del panel ya no son
 secretos: viven en D1 (tabla `admin_credentials`, ver "Acceso al panel") y se cambian desde
 `/admin/cuenta`.
 
-Para producción, crea el bucket, define los secretos reales y aplica las migraciones en la
-D1 remota (antes hay que reemplazar el `database_id` de ejemplo en `wrangler.jsonc` por el
-de la base real):
+**Las fotos (`MEDIA`) usan un namespace de Workers KV, no un bucket R2.** R2 exige una
+tarjeta de pago registrada en la cuenta de Cloudflare para activarlo, aunque el uso se quede
+dentro de su capa gratuita; este proyecto debe poder desplegarse sin pedir tarjeta nunca,
+así que se usa KV en su lugar (gratis sin tarjeta: hasta 25MB por valor y 1GB de
+almacenamiento gratis, de sobra para fotos de máximo 5MB). Workers y D1 tampoco piden
+tarjeta. Si en el futuro se necesita más de 1GB de fotos o el tráfico supera la capa gratis
+de KV, ahí sí tocaría evaluar R2 (y pedirle al usuario que decida sobre la tarjeta primero).
+
+**Estado actual: el sitio ya está desplegado en producción**
+(<https://brumas.ruacristian68.workers.dev>), con la cuenta de Cloudflare
+`ruacristian68@gmail.com`. La D1 real es `bruma-db` (id en `wrangler.jsonc`, ya no es el
+UUID de ejemplo), el namespace KV real es `bruma-media`, y los tres secretos
+(`ADMIN_SESSION_SECRET`, `ADMIN_RESEND_API_KEY`, `ADMIN_EMAIL_FROM`) ya están cargados con
+`wrangler secret put`. El remitente del correo de recuperación es
+`Brumas <onboarding@resend.dev>` (modo de prueba de Resend: solo entrega a
+`ruacristian68@gmail.com`, ver "Acceso al panel" más arriba). Para desplegar un cambio
+nuevo: `npm run build && wrangler deploy`. Si una migración nueva necesita aplicarse en
+producción: `npm run db:migrate:remote` (aparte de `db:migrate:local`, que solo toca la
+base local).
+
+Para montar esto desde cero en otra cuenta de Cloudflare (no es el caso hoy, pero por si se
+necesita migrar):
 
 ```sh
-wrangler r2 bucket create bruma-media
+wrangler login
+wrangler kv namespace create bruma-media   # copia el "id" al binding MEDIA en wrangler.jsonc
+wrangler d1 create bruma-db                # copia el "database_id" en wrangler.jsonc
 wrangler secret put ADMIN_SESSION_SECRET
 wrangler secret put ADMIN_RESEND_API_KEY
 wrangler secret put ADMIN_EMAIL_FROM
 npm run db:migrate:remote
+npm run build && npx wrangler deploy
 ```
 
 Vuelve a correr `npm run generate-types` si cambia algún binding o variable de

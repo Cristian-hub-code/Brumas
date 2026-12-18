@@ -136,16 +136,16 @@ export async function moveGalleryImage(
  */
 export async function duplicateSection(
 	db: D1Database,
-	bucket: R2Bucket,
+	kv: KVNamespace,
 	publicBaseUrl: string,
 	section: HomeSectionWithImages,
 ): Promise<string> {
 	const newId = crypto.randomUUID();
-	const imageUrl = await copyStoredImage(bucket, publicBaseUrl, section.image_url);
+	const imageUrl = await copyStoredImage(kv, publicBaseUrl, section.image_url);
 	const galleryCopies = await Promise.all(
 		section.images.map(async (image) => ({
 			image,
-			url: await copyStoredImage(bucket, publicBaseUrl, image.image_url),
+			url: await copyStoredImage(kv, publicBaseUrl, image.image_url),
 		})),
 	);
 

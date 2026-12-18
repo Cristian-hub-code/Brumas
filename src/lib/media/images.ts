@@ -1,5 +1,9 @@
-// Shared photo handling for everything uploaded to the R2 MEDIA bucket
+// Shared photo handling for everything uploaded to the MEDIA KV namespace
 // (products and home page content).
+
+interface ImageMetadata {
+	contentType: string;
+}
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -87,14 +91,14 @@ function extensionFor(mimeType: string): string {
 
 /** Stores the photo under `<folder>/<uuid>.<ext>` and returns its public URL. */
 export async function storeImage(
-	bucket: R2Bucket,
+	kv: KVNamespace,
 	publicBaseUrl: string,
 	folder: "home" | "products",
 	image: UploadedImage,
 ): Promise<string> {
 	const objectKey = `${folder}/${crypto.randomUUID()}.${extensionFor(image.contentType)}`;
-	await bucket.put(objectKey, image.bytes, {
-		httpMetadata: { contentType: image.contentType },
+	await kv.put(objectKey, image.bytes, {
+		metadata: { contentType: image.contentType } satisfies ImageMetadata,
 	});
 	return `${publicBaseUrl}/${objectKey}`;
 }
@@ -107,7 +111,7 @@ export async function storeImage(
  * existen devuelven null.
  */
 export async function copyStoredImage(
-	bucket: R2Bucket,
+	kv: KVNamespace,
 	publicBaseUrl: string,
 	imageUrl: string | null,
 ): Promise<string | null> {
@@ -120,22 +124,22 @@ export async function copyStoredImage(
 		return null;
 	}
 
-	const source = await bucket.get(imageUrl.slice(prefix.length));
-	if (!source) {
+	const source = await kv.getWithMetadata<ImageMetadata>(imageUrl.slice(prefix.length), "arrayBuffer");
+	if (!source.value) {
 		return null;
 	}
 
-	const contentType = source.httpMetadata?.contentType ?? "image/jpeg";
+	const contentType = source.metadata?.contentType ?? "image/jpeg";
 	const objectKey = `home/${crypto.randomUUID()}.${extensionFor(contentType)}`;
-	await bucket.put(objectKey, await source.arrayBuffer(), {
-		httpMetadata: { contentType },
+	await kv.put(objectKey, source.value, {
+		metadata: { contentType } satisfies ImageMetadata,
 	});
 	return `${publicBaseUrl}/${objectKey}`;
 }
 
 /** Deletes stored photos by public URL; URLs outside the bucket are ignored. */
 export async function deleteStoredImages(
-	bucket: R2Bucket,
+	kv: KVNamespace,
 	publicBaseUrl: string,
 	imageUrls: Array<string | null>,
 ): Promise<void> {
@@ -144,7 +148,5 @@ export async function deleteStoredImages(
 		.filter((url): url is string => !!url && url.startsWith(prefix))
 		.map((url) => url.slice(prefix.length));
 
-	if (keys.length > 0) {
-		await bucket.delete(keys);
-	}
+	await Promise.all(keys.map((key) => kv.delete(key)));
 }

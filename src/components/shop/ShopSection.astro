@@ -50,7 +50,19 @@ function whatsappHref(productName: string): string | null {
 		<p class="shop__count">
 			{products.length === 1 ? "1 producto disponible" : `${products.length} productos disponibles`}
 		</p>
-		<ul class="shop-grid">
+		<div class="shop-carousel">
+			<button
+				type="button"
+				class="shop-carousel__arrow shop-carousel__arrow--prev"
+				data-carousel-prev
+				aria-label="Ver productos anteriores"
+				hidden
+			>
+				<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+					<path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+				</svg>
+			</button>
+			<ul class="shop-grid" data-carousel-track>
 			{products.map((product) => {
 				const state = stockState(product.stock_quantity);
 				const fallbackHref = whatsappHref(product.name_es);
@@ -140,6 +152,18 @@ function whatsappHref(productName: string): string | null {
 				);
 			})}
 		</ul>
+			<button
+				type="button"
+				class="shop-carousel__arrow shop-carousel__arrow--next"
+				data-carousel-next
+				aria-label="Ver más productos"
+				hidden
+			>
+				<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+					<path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+				</svg>
+			</button>
+		</div>
 		</>
 	)}
 
@@ -178,6 +202,36 @@ function whatsappHref(productName: string): string | null {
 				if (timer) clearInterval(timer);
 				show(0);
 			});
+		}
+	}
+
+	// Carrusel de 2 filas: solo muestra las flechas si de verdad hay más
+	// productos que los que caben en pantalla. Sin esto el track sigue siendo
+	// desplazable con el mouse, el trackpad o el dedo (overflow-x nativo).
+	const track = document.querySelector<HTMLElement>("[data-carousel-track]");
+	const prevBtn = document.querySelector<HTMLButtonElement>("[data-carousel-prev]");
+	const nextBtn = document.querySelector<HTMLButtonElement>("[data-carousel-next]");
+	if (track && prevBtn && nextBtn) {
+		const updateArrows = () => {
+			const maxScroll = track.scrollWidth - track.clientWidth - 1;
+			prevBtn.toggleAttribute("data-disabled", track.scrollLeft <= 0);
+			nextBtn.toggleAttribute("data-disabled", track.scrollLeft >= maxScroll);
+		};
+
+		const scrollByCard = (direction: 1 | -1) => {
+			const card = track.querySelector<HTMLElement>(".product-card");
+			const amount = card ? card.getBoundingClientRect().width + 28 : track.clientWidth * 0.8;
+			track.scrollBy({ left: amount * direction, behavior: "smooth" });
+		};
+
+		if (track.scrollWidth > track.clientWidth + 4) {
+			prevBtn.hidden = false;
+			nextBtn.hidden = false;
+			updateArrows();
+			track.addEventListener("scroll", updateArrows, { passive: true });
+			window.addEventListener("resize", updateArrows);
+			prevBtn.addEventListener("click", () => scrollByCard(-1));
+			nextBtn.addEventListener("click", () => scrollByCard(1));
 		}
 	}
 </script>

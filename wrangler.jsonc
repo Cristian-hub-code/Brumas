@@ -15,15 +15,14 @@
 		{
 			"binding": "DB",
 			"database_name": "bruma-db",
-			// Local only: replace this UUID with the remote D1 database ID before deployment.
-			"database_id": "00000000-0000-4000-8000-000000000001",
+			"database_id": "56bc811e-b9e2-4158-9caa-789d75c9f919",
 			"migrations_dir": "migrations"
 		}
 	],
-	"r2_buckets": [
+	"kv_namespaces": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "bruma-media"
+			"id": "199f565ec4fd4bed8ad1c40894733b47"
 		}
 	],
 	"vars": {

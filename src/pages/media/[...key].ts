@@ -13,17 +13,16 @@ export const GET: APIRoute = async ({ params }) => {
 		return new Response("Not found", { status: 404 });
 	}
 
-	const object = await env.MEDIA.get(key);
-	if (!object) {
+	const object = await env.MEDIA.getWithMetadata<{ contentType: string }>(key, "arrayBuffer");
+	if (!object.value) {
 		return new Response("Not found", { status: 404 });
 	}
 
 	const headers = new Headers();
-	object.writeHttpMetadata(headers);
-	headers.set("ETag", object.httpEtag);
+	headers.set("Content-Type", object.metadata?.contentType ?? "application/octet-stream");
 	// Keys are random UUIDs and never overwritten, so the response can be cached forever.
 	headers.set("Cache-Control", "public, max-age=31536000, immutable");
 	headers.set("X-Content-Type-Options", "nosniff");
 
-	return new Response(object.body, { headers });
+	return new Response(object.value, { headers });
 };

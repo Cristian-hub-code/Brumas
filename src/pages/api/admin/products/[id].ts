@@ -137,7 +137,7 @@ export const POST: APIRoute = async ({ request, params }) => {
 
 		const objectKey = `products/${crypto.randomUUID()}.${extensionFor(product.image.contentType)}`;
 		await env.MEDIA.put(objectKey, product.image.bytes, {
-			httpMetadata: { contentType: product.image.contentType },
+			metadata: { contentType: product.image.contentType },
 		});
 		imageUrl = `${env.MEDIA_PUBLIC_URL}/${objectKey}`;
 
