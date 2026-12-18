@@ -115,6 +115,18 @@ export function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
 		items.push({ productId, quantity: item.quantity });
 	}
 
+	const idempotencyKey =
+		value.idempotencyKey === undefined || value.idempotencyKey === null
+			? null
+			: readText(value.idempotencyKey, 100);
+	if (
+		value.idempotencyKey !== undefined &&
+		value.idempotencyKey !== null &&
+		idempotencyKey === null
+	) {
+		return null;
+	}
+
 	return {
 		customerName,
 		customerPhone: rawPhone.replace(/[^\d+]/g, ""),
@@ -125,5 +137,6 @@ export function parseCheckoutRequest(value: unknown): CheckoutRequest | null {
 		language: value.language,
 		paymentMethod,
 		items,
+		idempotencyKey,
 	};
 }

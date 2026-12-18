@@ -9,6 +9,79 @@ const RESERVATION_HOURS = 24;
 
 export const prerender = false;
 
+/** Reconstruye la respuesta de un pedido ya creado a partir de su idempotency_key. */
+async function loadExistingOrderResponse(idempotencyKey: string) {
+	const existingOrder = await env.DB.prepare(`
+		SELECT id, status, subtotal_cop, shipping_cop, total_cop
+		FROM orders WHERE idempotency_key = ?
+	`)
+		.bind(idempotencyKey)
+		.first<{
+			id: string;
+			status: string;
+			subtotal_cop: number;
+			shipping_cop: number | null;
+			total_cop: number | null;
+		}>();
+
+	if (!existingOrder) {
+		return null;
+	}
+
+	const existingItems = await env.DB.prepare(`
+		SELECT product_id, product_name_es, product_name_en, unit_price_cop,
+			quantity, fulfillment_type
+		FROM order_items WHERE order_id = ?
+	`)
+		.bind(existingOrder.id)
+		.all<{
+			product_id: string;
+			product_name_es: string;
+			product_name_en: string;
+			unit_price_cop: number;
+			quantity: number;
+			fulfillment_type: "reserved" | "backorder_request";
+		}>();
+	const reservationExpiry = await env.DB.prepare(`
+		SELECT MAX(r.expires_at) as expiresAt
+		FROM reservations r
+		JOIN order_items oi ON oi.id = r.order_item_id
+		WHERE oi.order_id = ? AND r.status = 'active'
+	`)
+		.bind(existingOrder.id)
+		.first<{ expiresAt: string | null }>();
+
+	const byProduct = new Map<string, OrderLineResponse>();
+	for (const row of existingItems.results) {
+		const line = byProduct.get(row.product_id) ?? {
+			productId: row.product_id,
+			nameEs: row.product_name_es,
+			nameEn: row.product_name_en,
+			unitPriceCop: row.unit_price_cop,
+			requestedQuantity: 0,
+			reservedQuantity: 0,
+			backorderQuantity: 0,
+		};
+		line.requestedQuantity += row.quantity;
+		if (row.fulfillment_type === "reserved") {
+			line.reservedQuantity += row.quantity;
+		} else {
+			line.backorderQuantity += row.quantity;
+		}
+		byProduct.set(row.product_id, line);
+	}
+
+	return {
+		orderId: existingOrder.id,
+		status: existingOrder.status,
+		subtotalCop: existingOrder.subtotal_cop,
+		shippingCop: existingOrder.shipping_cop,
+		totalCop: existingOrder.total_cop,
+		reservationExpiresAt: reservationExpiry?.expiresAt ?? null,
+		items: Array.from(byProduct.values()),
+	};
+}
+
 export const POST: APIRoute = async ({ request }) => {
 	const origin = request.headers.get("origin");
 	if (origin && new URL(origin).origin !== new URL(request.url).origin) {
@@ -48,6 +121,17 @@ export const POST: APIRoute = async ({ request }) => {
 	const placeholders = productIds.map(() => "?").join(", ");
 
 	try {
+		// Si el navegador reintenta el mismo envío (por ejemplo, se recargó la
+		// página justo después de que este pedido ya se hubiera creado, antes de
+		// que el script recibiera la respuesta), esta misma llave ya existe:
+		// devolvemos el pedido que ya se creó en vez de crear uno duplicado.
+		if (checkout.idempotencyKey) {
+			const existing = await loadExistingOrderResponse(checkout.idempotencyKey);
+			if (existing) {
+				return jsonResponse(existing, 200);
+			}
+		}
+
 		await env.DB.prepare(`
 			UPDATE reservations
 			SET status = 'expired', updated_at = CURRENT_TIMESTAMP
@@ -170,8 +254,8 @@ export const POST: APIRoute = async ({ request }) => {
 				INSERT INTO orders (
 					id, customer_name, customer_phone, department, city,
 					delivery_address, notes, language, payment_method,
-					subtotal_cop, privacy_consent_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					subtotal_cop, privacy_consent_at, idempotency_key
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			`).bind(
 				orderId,
 				checkout.customerName,
@@ -184,6 +268,7 @@ export const POST: APIRoute = async ({ request }) => {
 				checkout.paymentMethod,
 				subtotalCop,
 				privacyConsentAt,
+				checkout.idempotencyKey,
 			),
 		);
 
@@ -208,6 +293,21 @@ export const POST: APIRoute = async ({ request }) => {
 			error instanceof Error ? error.message : "Unknown D1 error";
 		if (errorMessage.includes("INSUFFICIENT_STOCK")) {
 			return jsonResponse({ error: "inventory_changed_retry" }, 409);
+		}
+
+		// Dos envíos con la misma idempotency_key llegaron a la vez (carrera real,
+		// no el caso normal de recarga): el índice único rechazó el segundo
+		// INSERT. El primero sí quedó creado, así que lo devolvemos en vez de
+		// fallar.
+		if (
+			checkout.idempotencyKey &&
+			errorMessage.includes("UNIQUE constraint failed") &&
+			errorMessage.includes("idempotency_key")
+		) {
+			const existing = await loadExistingOrderResponse(checkout.idempotencyKey);
+			if (existing) {
+				return jsonResponse(existing, 200);
+			}
 		}
 
 		console.error("Failed to create a Bruma order in D1.", error);

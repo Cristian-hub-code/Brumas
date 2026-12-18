@@ -62,6 +62,9 @@ const PAYMENT_METHODS = [
 				Tu pedido está vacío. Elige un café de la tienda para empezar.
 			</p>
 			<ul class="cart__items" data-cart-items></ul>
+			<p class="cart__limit-note" data-cart-limit hidden>
+				Llegaste al máximo de 20 productos distintos en un pedido. Quita alguno de la lista para agregar otro.
+			</p>
 
 			<footer class="cart__summary" data-cart-summary>
 				<p class="cart__total">
@@ -214,6 +217,22 @@ const PAYMENT_METHODS = [
 	// Igual que lib/checkout/validate.ts (MAX_QUANTITY_PER_ITEM y MAX_ITEMS).
 	const MAX_QTY = 99;
 	const MAX_LINES = 20;
+
+	// Si la página se recarga (o se pierde la conexión) justo después de que el
+	// pedido ya se creó en el servidor pero antes de que este script recibiera la
+	// respuesta, el carrito sigue aquí sin vaciar y la persona puede reintentar
+	// sin saber que ya se había enviado. Mandamos siempre la misma llave mientras
+	// ese intento no termine en éxito, para que el servidor reconozca el reintento
+	// y devuelva el pedido ya creado en vez de uno duplicado (ver orders.ts).
+	const IDEMPOTENCY_KEY_STORAGE = "bruma-checkout-request-id";
+	function getIdempotencyKey(): string {
+		let key = sessionStorage.getItem(IDEMPOTENCY_KEY_STORAGE);
+		if (!key) {
+			key = crypto.randomUUID();
+			sessionStorage.setItem(IDEMPOTENCY_KEY_STORAGE, key);
+		}
+		return key;
+	}
 
 	const ERROR_MESSAGES: Record<string, string> = {
 		inventory_changed_retry:
@@ -382,6 +401,7 @@ const PAYMENT_METHODS = [
 			const empty = cart.length === 0;
 			$<HTMLElement>("[data-cart-empty]").hidden = !empty;
 			$<HTMLElement>("[data-cart-summary]").hidden = empty;
+			$<HTMLElement>("[data-cart-limit]").hidden = cart.length < MAX_LINES;
 			dialog.querySelectorAll<HTMLElement>("[data-cart-subtotal]").forEach((node) => {
 				node.textContent = formatCop(subtotal());
 			});
@@ -520,6 +540,7 @@ const PAYMENT_METHODS = [
 				paymentMethod: text("paymentMethod") || null,
 				privacyConsent: data.get("privacyConsent") === "on",
 				items: cart.map((line) => ({ productId: line.id, quantity: line.qty })),
+				idempotencyKey: getIdempotencyKey(),
 			};
 
 			submitButton.disabled = true;
@@ -532,7 +553,8 @@ const PAYMENT_METHODS = [
 				});
 				const body = (await response.json().catch(() => ({}))) as { error?: unknown };
 
-				if (response.status === 201) {
+				if (response.status === 201 || response.status === 200) {
+					sessionStorage.removeItem(IDEMPOTENCY_KEY_STORAGE);
 					cart = [];
 					save();
 					render();

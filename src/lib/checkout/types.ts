@@ -23,6 +23,7 @@ export interface CheckoutRequest {
 	language: Language;
 	paymentMethod: PaymentMethod | null;
 	items: RequestedItem[];
+	idempotencyKey: string | null;
 }
 
 export interface ProductRow {

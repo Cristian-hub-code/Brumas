@@ -480,8 +480,13 @@ tarjeta. Si en el futuro se necesita más de 1GB de fotos o el tráfico supera l
 de KV, ahí sí tocaría evaluar R2 (y pedirle al usuario que decida sobre la tarjeta primero).
 
 **Estado actual: el sitio ya está desplegado en producción**
-(<https://brumas.ruacristian68.workers.dev>), con la cuenta de Cloudflare
-`ruacristian68@gmail.com`. La D1 real es `bruma-db` (id en `wrangler.jsonc`, ya no es el
+(<https://brumas.brumas.workers.dev>), con la cuenta de Cloudflare
+`ruacristian68@gmail.com`. El subdominio `workers.dev` de la cuenta se cambió de
+`ruacristian68` a `brumas` para que la URL pública no mostrará el correo personal del
+dueño; ese subdominio es uno solo por cuenta (afecta a cualquier otro Worker que haya
+ahí, hoy también `veterinaria-johana`), se cambia desde el dashboard de Cloudflare
+(Workers & Pages → detalles de la cuenta → Subdomain), nunca por código ni por
+`wrangler`. La D1 real es `bruma-db` (id en `wrangler.jsonc`, ya no es el
 UUID de ejemplo), el namespace KV real es `bruma-media`, y los tres secretos
 (`ADMIN_SESSION_SECRET`, `ADMIN_RESEND_API_KEY`, `ADMIN_EMAIL_FROM`) ya están cargados con
 `wrangler secret put`. El remitente del correo de recuperación es
